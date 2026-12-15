@@ -10,7 +10,7 @@ model_router = ModelRouter()
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
-    provider: str = Field(default="local", pattern="^local$")
+    provider: str = Field(default="cloud", pattern="^(local|cloud)$")
 
 
 class ChatResponse(BaseModel):
@@ -28,8 +28,8 @@ async def chat(request: ChatRequest) -> ChatResponse:
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except (RuntimeError, OSError) as exc:
+    except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=502, detail="Local model request failed.") from exc
+        raise HTTPException(status_code=502, detail="Model request failed. Check provider configuration and logs.") from exc
     return ChatResponse(reply=result.content, provider=result.provider, model=result.model)
