@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     allowed_origins: str = "http://localhost:5173"
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = ""
-    app_secret_key: str = "development-only-change-me"
+    app_secret_key: str = "development-only-change-me"\n    access_token: str = ""
 
     model_config = SettingsConfigDict(
         env_file="../.env",
