@@ -2,7 +2,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes.chat import router as chat_router
-from app.config import get_settings\nfrom app.security.auth import AccessTokenMiddleware
+from app.config import get_settings
+from app.security.auth import AccessTokenMiddleware
 
 settings = get_settings()
 
