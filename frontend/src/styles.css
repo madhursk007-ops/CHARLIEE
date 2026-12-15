@@ -7,3 +7,26 @@
 .orb{width:250px;height:250px;position:relative;margin-right:5%;display:grid;place-items:center;flex-shrink:0}.orb-core{width:110px;height:110px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#d6ffb5,#73b65b 26%,#1d3925 62%,#0a100d 75%);box-shadow:0 0 70px #6eae573d, inset -10px -14px 25px #071009}.orbit{position:absolute;border:1px solid #8acb7540;border-radius:50%;transform:rotate(-25deg)}.orbit-one{width:220px;height:90px}.orbit-two{width:190px;height:190px;border-style:dashed;opacity:.55}
 .section-heading{display:flex;align-items:end;justify-content:space-between;margin:27px 0 15px}.section-heading h3{margin:7px 0 0;font-size:17px}.muted{color:#69796e}.modules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.module{min-height:88px;border:1px solid #26342a;background:#0d1510b8;border-radius:9px;padding:17px;display:flex;align-items:center;gap:14px}.module-icon{width:38px;height:38px;border:1px solid #344a37;border-radius:8px;display:grid;place-items:center;color:#a7e487}.module-copy{flex:1}.module h4{margin:0 0 5px;font-size:13px;font-weight:600}.module p{margin:0;color:#839087;font-size:11px}.tag{color:#a6dc87;border:1px solid #3b5839;border-radius:4px;padding:5px 7px;white-space:nowrap}.tag.subdued{color:#8b928d;border-color:#3b403c}footer{display:flex;justify-content:space-between;color:#536157;margin-top:35px;padding-top:17px;border-top:1px solid #1c2820}
 @media(max-width:700px){.rail{width:54px}.workspace{padding:25px 20px}.status{font-size:8px}.hero{min-height:390px;align-items:flex-start;padding-top:45px}.orb{position:absolute;right:-80px;bottom:0;opacity:.5}.modules{grid-template-columns:1fr}.module{padding:13px}.tag{font-size:8px}}
+
+.chat-panel{border:1px solid #29392d;background:linear-gradient(145deg,#0e1711,#0a100d);border-radius:12px;padding:16px;margin-bottom:28px;box-shadow:0 18px 60px #0003}
+.chat-config{display:flex;gap:10px;align-items:center;margin-bottom:13px}
+.token-field{flex:1;display:flex;align-items:center;gap:9px;border:1px solid #2b3a30;border-radius:7px;padding:0 11px;color:#91b77f;min-width:0}
+.token-field input{width:100%;background:transparent;border:0;outline:0;color:#e9f0eb;padding:11px 0;font:11px 'DM Mono',monospace;min-width:0}
+.token-field input::placeholder{color:#66756a}
+.chat-config select{background:#111b14;border:1px solid #2b3a30;color:#b9c9bd;border-radius:7px;padding:10px;font:10px 'DM Mono',monospace;max-width:170px}
+.messages{min-height:190px;max-height:420px;overflow:auto;border:1px solid #202d23;background:#080e0a;border-radius:8px;padding:14px}
+.empty-chat{min-height:160px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:9px;color:#8ca17f;text-align:center}
+.empty-chat strong{font-size:13px;color:#dce8dd}.empty-chat span{font-size:11px;color:#77877b;max-width:330px;line-height:1.6}
+.chat-message{max-width:88%;margin:0 0 13px;padding:11px 13px;border-radius:8px;background:#111b14;border:1px solid #26352a}
+.chat-message.user{margin-left:auto;background:#152319;border-color:#36523a}
+.chat-message>span{font:9px 'DM Mono',monospace;letter-spacing:.12em;color:#9bc77e}
+.chat-message p{font-size:13px;line-height:1.7;color:#dbe5dc;margin:7px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.working{display:flex;align-items:center;gap:8px;color:#a8d78b;font:10px 'DM Mono',monospace;padding:8px}
+.chat-error{color:#ff9b8f;font-size:11px;line-height:1.5;margin:10px 2px}
+.composer{display:flex;gap:10px;margin-top:12px;align-items:stretch}
+.composer textarea{flex:1;resize:vertical;min-height:48px;max-height:140px;background:#0a110c;border:1px solid #2a392e;border-radius:8px;padding:13px;color:#e9f0eb;font:12px Manrope,sans-serif;outline:none}
+.composer textarea:focus,.token-field:focus-within{border-color:#8dbd73}
+.composer button{width:48px;border:1px solid #83b96b;background:#a7e487;color:#0b150d;border-radius:8px;display:grid;place-items:center;cursor:pointer}
+.composer button:disabled{opacity:.35;cursor:not-allowed}
+.chat-foot{display:flex;align-items:center;gap:6px;color:#66776a;font:9px 'DM Mono',monospace;margin-top:10px}
+@media(max-width:600px){.chat-panel{padding:11px}.chat-config{flex-direction:column;align-items:stretch}.chat-config select{max-width:none}.chat-message{max-width:96%}.chat-foot{font-size:8px}}
