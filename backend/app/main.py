@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes.agent import router as agent_router
+from app.api.routes.automation import router as automation_router
 from app.api.routes.chat import router as chat_router
 from app.api.routes.memory import router as memory_router
 from app.config import get_settings
@@ -38,6 +39,7 @@ app.add_middleware(AccessTokenMiddleware)
 app.include_router(chat_router)
 app.include_router(memory_router)
 app.include_router(agent_router)
+app.include_router(automation_router)
 
 
 @app.get("/health", tags=["system"])
@@ -59,12 +61,13 @@ async def system_status() -> dict[str, object]:
         "memory": {"conversation_storage": "sqlalchemy", "database": "configured"},
         "agent": {
             "task_planning": "enabled",
-            "tool_execution": "not_implemented",
-            "approval_workflow": "not_implemented",
+            "tool_execution": "restricted_registry",
+            "approval_workflow": "enabled",
         },
         "devices": {"android": "not_paired", "pc": "not_connected"},
         "safety": {
             "approval_gate_required_for_external_actions": True,
-            "automation_enabled": False,
+            "automation_enabled": True,
+            "execution_scope": "allowlisted_tools_only",
         },
     }
