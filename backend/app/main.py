@@ -68,4 +68,3 @@ async def system_status() -> dict[str, object]:
             "automation_enabled": False,
         },
     }
-}
