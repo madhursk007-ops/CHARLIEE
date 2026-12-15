@@ -1,18 +1,34 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
-  Activity, BrainCircuit, Cpu, KeyRound, Send, ShieldCheck,
-  Workflow, LoaderCircle, MessageSquare, LockKeyhole, History, Plus
+  Activity, AudioLines, Bot, BrainCircuit, CheckCircle2, ChevronRight, Command,
+  Cpu, Database, History, KeyRound, LayoutDashboard, LockKeyhole, Mic, MicOff,
+  Monitor, Plus, Radio, Send, Settings2, ShieldCheck, Smartphone, Sparkles,
+  Volume2, VolumeX, Workflow, X, Zap
 } from "lucide-react";
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 type SavedConversation = { id: number; title: string };
+type StatusData = {
+  version?: string;
+  ai_providers?: { local_configured?: boolean; cloud_configured?: boolean; cloud_model?: string | null };
+  agent?: { task_planning?: string; tool_execution?: string; approval_workflow?: string };
+  devices?: { android?: string; pc?: string };
+  safety?: { automation_enabled?: boolean };
+};
+type SpeechRecognitionResult = { [index: number]: { transcript: string }; isFinal: boolean };
+type SpeechRecognitionEvent = { resultIndex: number; results: ArrayLike<SpeechRecognitionResult> };
+type SpeechRecognitionLike = {
+  lang: string; continuous: boolean; interimResults: boolean;
+  onresult: ((event: SpeechRecognitionEvent) => void) | null;
+  onerror: (() => void) | null; onend: (() => void) | null; start: () => void; stop: () => void;
+};
+type SpeechWindow = Window & { SpeechRecognition?: new () => SpeechRecognitionLike; webkitSpeechRecognition?: new () => SpeechRecognitionLike };
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "https://charliee-api-6fj5.onrender.com";
-
-const modules = [
-  { name: "Intelligence", detail: "Cloud and local model routing", icon: BrainCircuit, state: "Foundation" },
-  { name: "Memory", detail: "Persistent conversation history and controls", icon: Cpu, state: "Phase 01" },
-  { name: "Automation", detail: "Scoped PC and browser tools", icon: Workflow, state: "Disabled" },
-  { name: "Security", detail: "Permissions, approvals and audit", icon: ShieldCheck, state: "Foundation" },
+const navItems = [
+  { label: "Overview", icon: LayoutDashboard }, { label: "Assistant", icon: Bot },
+  { label: "Memory", icon: Database }, { label: "Agents", icon: Workflow },
+  { label: "Automation", icon: Zap }, { label: "Devices", icon: Smartphone },
+  { label: "Security", icon: ShieldCheck }, { label: "Settings", icon: Settings2 },
 ];
 
 export default function App() {
@@ -24,33 +40,67 @@ export default function App() {
   const [savedConversations, setSavedConversations] = useState<SavedConversation[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [status, setStatus] = useState<StatusData | null>(null);
+  const [statusState, setStatusState] = useState<"checking" | "online" | "offline">("checking");
+  const [activeNav, setActiveNav] = useState("Overview");
+  const [listening, setListening] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [wallpaperEnabled, setWallpaperEnabled] = useState(true);
+  const [widgets, setWidgets] = useState(["memory", "agents", "devices"]);
+  const [showWidgets, setShowWidgets] = useState(false);
+
+  const configuredProvider = useMemo(() => provider === "cloud" ? status?.ai_providers?.cloud_configured : status?.ai_providers?.local_configured, [provider, status]);
 
   function authHeaders() {
     return { "Content-Type": "application/json", "Authorization": `Bearer ${token.trim()}` };
   }
 
+  function playUiSound() {
+    if (!soundEnabled) return;
+    try {
+      const AudioContextClass = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioContextClass) return;
+      const context = new AudioContextClass();
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine"; oscillator.frequency.setValueAtTime(660, context.currentTime);
+      oscillator.frequency.exponentialRampToValueAtTime(880, context.currentTime + 0.08);
+      gain.gain.setValueAtTime(0.035, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.13);
+      oscillator.connect(gain); gain.connect(context.destination);
+      oscillator.start(); oscillator.stop(context.currentTime + 0.14);
+      oscillator.onended = () => { void context.close(); };
+    } catch { /* Audio is an optional enhancement. */ }
+  }
+
+  useEffect(() => {
+    let active = true;
+    const check = async () => {
+      try {
+        const response = await fetch(`${API_BASE}/api/v1/system/status`, { headers: token.trim() ? authHeaders() : undefined });
+        if (!response.ok) throw new Error("Status unavailable");
+        const data = await response.json();
+        if (active) { setStatus(data); setStatusState("online"); }
+      } catch {
+        if (active) setStatusState("offline");
+      }
+    };
+    void check();
+    const interval = window.setInterval(check, 30000);
+    return () => { active = false; window.clearInterval(interval); };
+  }, [token]);
+
   async function loadHistory() {
-    if (!token.trim()) {
-      setError("Enter the CHARLIEE access token before loading memory.");
-      return;
-    }
+    if (!token.trim()) { setError("Enter the CHARLIEE access token to load memory."); return; }
     setError("");
     try {
       const response = await fetch(`${API_BASE}/api/v1/memory/conversations`, { headers: authHeaders() });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || `Request failed (${response.status})`);
       setSavedConversations(data.map((item: SavedConversation) => ({ id: item.id, title: item.title })));
-      if (data.length > 0) {
-        const latest = data[0];
-        const detailResponse = await fetch(`${API_BASE}/api/v1/memory/conversations/${latest.id}`, { headers: authHeaders() });
-        const detail = await detailResponse.json();
-        if (!detailResponse.ok) throw new Error(detail.detail || "Unable to restore conversation.");
-        setConversationId(detail.id);
-        setMessages(detail.messages.map((item: ChatMessage) => ({ role: item.role, content: item.content })));
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to load conversation memory.");
-    }
+      if (data.length > 0) await restoreConversation(data[0].id);
+    } catch (err) { setError(err instanceof Error ? err.message : "Unable to load conversation memory."); }
   }
 
   async function restoreConversation(id: number) {
@@ -62,150 +112,161 @@ export default function App() {
       if (!response.ok) throw new Error(data.detail || "Unable to restore conversation.");
       setConversationId(data.id);
       setMessages(data.messages.map((item: ChatMessage) => ({ role: item.role, content: item.content })));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to restore conversation.");
-    }
+      playUiSound();
+    } catch (err) { setError(err instanceof Error ? err.message : "Unable to restore conversation."); }
   }
 
   async function sendMessage(event: FormEvent) {
     event.preventDefault();
     const prompt = message.trim();
     if (!prompt || busy) return;
-    if (!token.trim()) {
-      setError("Enter the CHARLIEE access token from your API service environment settings.");
-      return;
-    }
+    if (!token.trim()) { setError("Enter the CHARLIEE access token from your API service environment settings."); return; }
     setError("");
     setMessages((current) => [...current, { role: "user", content: prompt }]);
-    setMessage("");
-    setBusy(true);
+    setMessage(""); setBusy(true); playUiSound();
     try {
       const response = await fetch(`${API_BASE}/api/v1/chat`, {
-        method: "POST",
-        headers: authHeaders(),
+        method: "POST", headers: authHeaders(),
         body: JSON.stringify({ message: prompt, provider, conversation_id: conversationId }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || `Request failed (${response.status})`);
       setConversationId(data.conversation_id);
       setMessages((current) => [...current, { role: "assistant", content: data.reply }]);
-    } catch (err) {
-      const detail = err instanceof Error ? err.message : "Unable to reach CHARLIEE API.";
-      setError(detail);
-    } finally {
-      setBusy(false);
-    }
+      if (voiceEnabled && "speechSynthesis" in window) {
+        const utterance = new SpeechSynthesisUtterance(data.reply);
+        utterance.rate = 1.02; window.speechSynthesis.cancel(); window.speechSynthesis.speak(utterance);
+      }
+    } catch (err) { setError(err instanceof Error ? err.message : "Unable to reach CHARLIEE API."); }
+    finally { setBusy(false); }
   }
 
   async function planTask() {
     const task = message.trim();
     if (!task || busy) return;
-    if (!token.trim()) {
-      setError("Enter the CHARLIEE access token before planning a task.");
-      return;
-    }
-    setError("");
-    setBusy(true);
+    if (!token.trim()) { setError("Enter the CHARLIEE access token before planning a task."); return; }
+    setError(""); setBusy(true);
     try {
       const response = await fetch(`${API_BASE}/api/v1/agent/plan`, {
-        method: "POST",
-        headers: authHeaders(),
-        body: JSON.stringify({ task, provider }),
+        method: "POST", headers: authHeaders(), body: JSON.stringify({ task, provider }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || `Request failed (${response.status})`);
       const summary = [
         `TASK PLAN: ${data.objective}`,
         ...data.steps.map((step: { title: string; action: string; risk: string; approval_required: boolean }, index: number) =>
-          `${index + 1}. ${step.title} [${step.risk}] — ${step.action} ${step.approval_required ? "(APPROVAL REQUIRED)" : "(READ ONLY)"}`
-        ),
+          `${index + 1}. ${step.title} [${step.risk}] — ${step.action} ${step.approval_required ? "(APPROVAL REQUIRED)" : "(READ ONLY)"}`),
         data.limitations.length ? `Limitations: ${data.limitations.join("; ")}` : "",
         "Planning only. No actions were executed.",
-      ].filter(Boolean).join("\\n");
+      ].filter(Boolean).join("\n");
       setMessages((current) => [...current, { role: "user", content: `Plan: ${task}` }, { role: "assistant", content: summary }]);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to create task plan.");
-    } finally {
-      setBusy(false);
-    }
+      setMessage(""); playUiSound();
+    } catch (err) { setError(err instanceof Error ? err.message : "Unable to create task plan."); }
+    finally { setBusy(false); }
   }
 
-  function startNewConversation() {
-    setConversationId(null);
-    setMessages([]);
-    setError("");
+  function startVoiceInput() {
+    const Speech = (window as SpeechWindow).SpeechRecognition || (window as SpeechWindow).webkitSpeechRecognition;
+    if (!Speech) { setError("Speech recognition is not supported in this browser. Use the keyboard or browser voice input."); return; }
+    const recognition = new Speech();
+    recognition.lang = navigator.language || "en-IN"; recognition.continuous = false; recognition.interimResults = false;
+    recognition.onresult = (event) => {
+      const transcript = event.results[event.resultIndex]?.[0]?.transcript;
+      if (transcript) setMessage((current) => current ? `${current} ${transcript}` : transcript);
+    };
+    recognition.onerror = () => { setListening(false); setError("Voice input could not start. Check microphone permission and try again."); };
+    recognition.onend = () => setListening(false);
+    setListening(true); setError("");
+    try { recognition.start(); } catch { setListening(false); setError("Microphone is unavailable or already in use."); }
   }
+
+  function startNewConversation() { setConversationId(null); setMessages([]); setError(""); window.speechSynthesis?.cancel(); }
+  function toggleWidget(name: string) { setWidgets((current) => current.includes(name) ? current.filter((item) => item !== name) : [...current, name]); }
 
   return (
-    <main className="shell">
-      <aside className="rail">
-        <div className="brand-mark">C</div>
-        <span className="rail-label">CHARLIEE</span>
-        <div className="rail-bottom"><Activity size={18} /></div>
+    <main className={`app-shell ${wallpaperEnabled ? "wallpaper-on" : ""}`}>
+      <div className="ambient ambient-one" /><div className="ambient ambient-two" />
+      <aside className="sidebar">
+        <div className="brand"><div className="brand-symbol"><span>C</span><i /></div><div><strong>CHARLIEE</strong><small>PERSONAL AI SYSTEM</small></div></div>
+        <div className="sidebar-label">WORKSPACE</div>
+        <nav>{navItems.map(({ label, icon: Icon }) => (
+          <button key={label} className={activeNav === label ? "nav-item active" : "nav-item"} onClick={() => { setActiveNav(label); if (label === "Memory") void loadHistory(); }}>
+            <Icon size={17} /><span>{label}</span>{label === "Assistant" && <i className="nav-dot" />}
+          </button>
+        ))}</nav>
+        <div className="sidebar-spacer" />
+        <div className="sidebar-device"><div className="device-icon"><Smartphone size={16} /></div><div><strong>Android companion</strong><small>Pairing not configured</small></div><span className="status-dot dim" /></div>
+        <div className="sidebar-foot"><span className="tiny-orb" /> CORE SYSTEM <span>v0.5</span></div>
       </aside>
-      <section className="workspace">
+
+      <section className="main-area">
         <header className="topbar">
-          <div><span className="eyebrow">PERSONAL AI OPERATING SYSTEM</span><h1>Control center</h1></div>
-          <div className="status"><span className="pulse" /> API · ONLINE</div>
+          <div className="breadcrumb"><span>CHARLIEE</span><ChevronRight size={13} /><strong>{activeNav}</strong></div>
+          <div className="top-actions">
+            <div className={`connection-pill ${statusState}`}><span className="status-dot" />{statusState === "online" ? "API CONNECTED" : statusState === "offline" ? "API UNAVAILABLE" : "CONNECTING"}</div>
+            <button className={voiceEnabled ? "icon-button selected" : "icon-button"} title="Toggle spoken replies" onClick={() => setVoiceEnabled(!voiceEnabled)}>{voiceEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>
+            <button className={soundEnabled ? "icon-button selected" : "icon-button"} title="Toggle interface sounds" onClick={() => setSoundEnabled(!soundEnabled)}>{soundEnabled ? <AudioLines size={16} /> : <VolumeX size={16} />}</button>
+            <button className="avatar-button" title="CHARLIEE core">C</button>
+          </div>
         </header>
-        <section className="hero">
-          <div className="hero-copy">
-            <span className="eyebrow">SYSTEM INITIALIZED · CORE 0.4</span>
-            <h2>Your assistant.<br /><em>Your infrastructure.</em></h2>
-            <p>CHARLIEE now stores conversations and can restore recent sessions. Device automation remains disabled until its permission and execution layers are implemented.</p>
-          </div>
-          <div className="orb"><div className="orb-core" /><div className="orbit orbit-one" /><div className="orbit orbit-two" /></div>
-        </section>
 
-        <div className="section-heading"><div><span className="eyebrow">INTERFACE</span><h3>Talk to CHARLIEE</h3></div><span className="muted">AUTHENTICATED SESSION</span></div>
-        <section className="chat-panel">
-          <div className="chat-config">
-            <label className="token-field"><KeyRound size={15} /><input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="API access token — held in this tab only" /></label>
-            <select value={provider} onChange={(e) => setProvider(e.target.value as "cloud" | "local")}>
-              <option value="cloud">Cloud AI · OpenAI</option>
-              <option value="local">Local AI · Ollama</option>
-            </select>
-            <button className="memory-action" type="button" onClick={planTask} disabled={busy || !message.trim()}><Workflow size={14} /> Plan task</button>
-            <button className="memory-action" type="button" onClick={loadHistory}><History size={14} /> Restore latest</button>
-            <button className="memory-action" type="button" onClick={startNewConversation}><Plus size={14} /> New chat</button>
-          </div>
-          {savedConversations.length > 0 && (
-            <div className="history-list">
-              <span>RECENT MEMORY</span>
-              {savedConversations.slice(0, 5).map((item) => (
-                <button type="button" key={item.id} onClick={() => restoreConversation(item.id)}>{item.title}</button>
-              ))}
+        <div className="content">
+          <section className="welcome-row">
+            <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR PERSONAL INTELLIGENCE</div><h1>Command <em>center.</em></h1><p>One interface for intelligence, memory and controlled automation.</p></div>
+            <div className="date-chip"><Radio size={14} /> LIVE SYSTEM VIEW <span className="live-dot" /></div>
+          </section>
+
+          <section className="core-panel">
+            <div className="core-grid" />
+            <div className="core-copy"><span className="core-kicker"><Sparkles size={13} /> CHARLIEE INTELLIGENCE CORE</span><h2>Ready when<br />you are.</h2><p>Ask a question, create a plan, or continue where you left off.</p><div className="core-status"><span className="live-dot" /> CORE STANDBY <span className="status-divider" /> {provider.toUpperCase()} ROUTE</div></div>
+            <div className="core-visual" aria-label="Animated holographic CHARLIEE core">
+              <div className="core-halo halo-a" /><div className="core-halo halo-b" /><div className="core-ring ring-a" /><div className="core-ring ring-b" /><div className="core-ring ring-c" />
+              <div className="core-sphere"><div className="sphere-shine" /><div className="sphere-line" /><div className="sphere-center">C</div></div>
+              <div className="core-scan" /><div className="core-label label-top">NEURAL LINK <b>ACTIVE</b></div><div className="core-label label-bottom">CORE SYNC <b>01</b></div>
             </div>
-          )}
-          <div className="messages" aria-live="polite">
-            {messages.length === 0 ? (
-              <div className="empty-chat"><MessageSquare size={22} /><strong>Conversation starts here</strong><span>Messages are saved to CHARLIEE memory after a successful model response.</span></div>
-            ) : messages.map((item, index) => (
-              <article className={`chat-message ${item.role}`} key={index}>
-                <span>{item.role === "user" ? "YOU" : "CHARLIEE"}</span><p>{item.content}</p>
-              </article>
-            ))}
-            {busy && <div className="working"><LoaderCircle size={15} /> CHARLIEE is processing</div>}
-          </div>
-          {error && <p className="chat-error" role="alert">{error}</p>}
-          <form className="composer" onSubmit={sendMessage}>
-            <textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Give CHARLIEE a task..." rows={2} maxLength={12000} />
-            <button type="submit" disabled={busy || !message.trim()} aria-label="Send message"><Send size={17} /></button>
-          </form>
-          <div className="chat-foot"><LockKeyhole size={12} /> Token is kept in page memory and is not saved to browser storage. Memory is single-owner.</div>
-        </section>
+            <div className="panel-corner corner-tl" /><div className="panel-corner corner-br" />
+          </section>
 
-        <div className="section-heading"><div><span className="eyebrow">SYSTEM MODULES</span><h3>Capability overview</h3></div><span className="muted">PHASE 01</span></div>
-        <section className="modules">
-          {modules.map(({ name, detail, icon: Icon, state }) => (
-            <article className="module" key={name}>
-              <div className="module-icon"><Icon size={19} /></div>
-              <div className="module-copy"><h4>{name}</h4><p>{detail}</p></div>
-              <span className={state === "Disabled" ? "tag subdued" : "tag"}>{state}</span>
-            </article>
-          ))}
-        </section>
-        <footer><span>CHARLIEE CORE · v0.4.0</span><span>PERMISSION-GATED BY DESIGN</span></footer>
+          <div className="section-title"><div><span className="eyebrow">INTERACTION</span><h2>Talk to your assistant</h2></div><button className="text-button" onClick={startNewConversation}><Plus size={14} /> New session</button></div>
+          <section className="assistant-layout">
+            <div className="chat-panel">
+              <div className="chat-toolbar">
+                <div className="assistant-identity"><div className="mini-core"><span /></div><div><strong>CHARLIEE</strong><small>{busy ? "PROCESSING REQUEST" : "PERSONAL ASSISTANT"}</small></div></div>
+                <div className="toolbar-actions">
+                  <select value={provider} onChange={(e) => setProvider(e.target.value as "cloud" | "local")} aria-label="AI provider"><option value="cloud">CLOUD AI</option><option value="local">LOCAL AI</option></select>
+                  <button className="small-action" onClick={() => void loadHistory()} title="Restore conversation history"><History size={15} /></button>
+                  <button className="small-action" onClick={() => setShowWidgets(!showWidgets)} title="Customize widgets"><LayoutDashboard size={15} /></button>
+                </div>
+              </div>
+              {showWidgets && <div className="widget-picker"><span>SHOW DASHBOARD WIDGETS</span>{["memory", "agents", "devices"].map((name) => <label key={name}><input type="checkbox" checked={widgets.includes(name)} onChange={() => toggleWidget(name)} /> {name.toUpperCase()}</label>)}<button onClick={() => setShowWidgets(false)}><X size={13} /></button></div>}
+              {savedConversations.length > 0 && <div className="history-strip"><span>RECENT MEMORY</span>{savedConversations.slice(0, 4).map((item) => <button key={item.id} onClick={() => void restoreConversation(item.id)}>{item.title}</button>)}</div>}
+              <div className="messages" aria-live="polite">
+                {messages.length === 0 ? <div className="empty-chat"><div className="empty-pulse"><Command size={22} /></div><strong>What should we work on?</strong><span>Start a conversation or describe a task for CHARLIEE to plan.</span><div className="suggestions"><button onClick={() => setMessage("Give me a system status report.")}>System status</button><button onClick={() => setMessage("Help me plan my next project.")}>Plan a project</button><button onClick={() => setMessage("Explain my current memory and capabilities.")}>Explore capabilities</button></div></div> : messages.map((item, index) => <article className={`chat-message ${item.role}`} key={index}><span>{item.role === "user" ? "YOU" : "CHARLIEE"}</span><p>{item.content}</p></article>)}
+                {busy && <div className="working"><span className="working-bars" /> CHARLIEE IS THINKING</div>}
+              </div>
+              {error && <p className="chat-error" role="alert">{error}</p>}
+              <form className="composer" onSubmit={sendMessage}>
+                <textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Message CHARLIEE or describe a task..." rows={2} maxLength={12000} />
+                <div className="composer-actions"><button type="button" className={listening ? "voice-button listening" : "voice-button"} onClick={startVoiceInput} title="Voice input">{listening ? <MicOff size={17} /> : <Mic size={17} />}</button><button type="button" className="plan-button" onClick={() => void planTask()} disabled={busy || !message.trim()}><Workflow size={14} /> Plan</button><button type="submit" className="send-button" disabled={busy || !message.trim()} aria-label="Send message"><Send size={16} /></button></div>
+              </form>
+              <div className="chat-foot"><LockKeyhole size={12} /> Session token stays in page memory. External actions are not enabled.</div>
+            </div>
+
+            <aside className="side-stack">
+              <section className="side-card access-card"><div className="card-heading"><span>SECURE ACCESS</span><LockKeyhole size={14} /></div><label className="token-input"><KeyRound size={14} /><input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="API access token" /></label><small>Used only for authenticated API requests in this tab.</small></section>
+              <section className="side-card"><div className="card-heading"><span>INTELLIGENCE ROUTE</span><BrainCircuit size={15} /></div><div className="route-row"><span className="route-indicator" /><div><strong>{provider === "cloud" ? "Cloud model" : "Local model"}</strong><small>{configuredProvider === true ? "Configured on API" : configuredProvider === false ? "Not configured on API" : "Configuration not verified"}</small></div><span className="route-state">{configuredProvider === true ? "READY" : "CHECK"}</span></div><div className="route-foot">Selected route: {provider.toUpperCase()}</div></section>
+              {widgets.includes("memory") && <section className="side-card"><div className="card-heading"><span>MEMORY SYSTEM</span><Database size={15} /></div><div className="metric-row"><strong>{savedConversations.length || "—"}</strong><span>Recent sessions loaded</span></div><button className="card-link" onClick={() => void loadHistory()}>Load conversation memory <ChevronRight size={14} /></button></section>}
+              {widgets.includes("agents") && <section className="side-card"><div className="card-heading"><span>AGENT FRAMEWORK</span><Workflow size={15} /></div><div className="capability-line"><CheckCircle2 size={14} /><span>Task planning</span><b>AVAILABLE</b></div><div className="capability-line muted-line"><Activity size={14} /><span>Tool execution</span><b>NOT BUILT</b></div></section>}
+              {widgets.includes("devices") && <section className="side-card"><div className="card-heading"><span>CONNECTED DEVICES</span><Monitor size={15} /></div><div className="device-line"><Smartphone size={15} /><span>Android</span><b>NOT PAIRED</b></div><div className="device-line"><Monitor size={15} /><span>Desktop</span><b>NOT CONNECTED</b></div></section>}
+            </aside>
+          </section>
+
+          <section className="system-strip"><div className="strip-heading"><div><span className="eyebrow">SYSTEM TELEMETRY</span><h2>Live status</h2></div><span className={`connection-pill ${statusState}`}><span className="status-dot" />{statusState.toUpperCase()}</span></div>
+            <div className="telemetry-grid"><div className="telemetry-item"><Activity size={16} /><span>API SERVICE</span><strong>{statusState === "online" ? "RESPONDING" : statusState === "offline" ? "UNAVAILABLE" : "CHECKING"}</strong></div><div className="telemetry-item"><BrainCircuit size={16} /><span>AI PROVIDER</span><strong>{configuredProvider === true ? "CONFIGURED" : configuredProvider === false ? "NOT CONFIGURED" : "UNVERIFIED"}</strong></div><div className="telemetry-item"><Workflow size={16} /><span>TASK PLANNING</span><strong>{status?.agent?.task_planning?.toUpperCase() || "UNKNOWN"}</strong></div><div className="telemetry-item"><ShieldCheck size={16} /><span>EXECUTION LAYER</span><strong>NOT IMPLEMENTED</strong></div></div>
+          </section>
+
+          <footer className="footer"><span>CHARLIEE · PERSONAL AI OPERATING SYSTEM</span><span>PERMISSION-GATED BY DESIGN <i /> {status?.version ? `API v${status.version}` : "API VERSION UNKNOWN"}</span></footer>
+        </div>
       </section>
     </main>
   );
