@@ -9,7 +9,7 @@ settings = get_settings()
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.2.0",
+    version="0.3.0",
     description="Local-first personal AI operating system API",
 )
 
@@ -20,6 +20,7 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Authorization", "Content-Type"],
 )
+app.add_middleware(AccessTokenMiddleware)
 
 app.include_router(chat_router)
 
@@ -36,7 +37,8 @@ async def system_status() -> dict[str, object]:
         "environment": settings.app_env,
         "ai_providers": {
             "local_configured": bool(settings.ollama_model),
-            "cloud_configured": False,
+            "cloud_configured": bool(settings.openai_api_key),
+            "cloud_model": settings.openai_model if settings.openai_api_key else None,
         },
         "safety": {
             "approval_gate_required_for_external_actions": True,
