@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: charliee-api
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -e ./backend
+    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: ACCESS_TOKEN
+        sync: false
+      - key: ALLOWED_ORIGINS
+        value: https://charliee-ui.onrender.com
+
+  - type: web
+    name: charliee-ui
+    runtime: static
+    buildCommand: cd frontend && npm install && npm run build
+    staticPublishPath: frontend/dist
+    envVars:
+      - key: VITE_API_BASE_URL
+        value: https://charliee-api.onrender.com
