@@ -30,3 +30,10 @@
 .composer button:disabled{opacity:.35;cursor:not-allowed}
 .chat-foot{display:flex;align-items:center;gap:6px;color:#66776a;font:9px 'DM Mono',monospace;margin-top:10px}
 @media(max-width:600px){.chat-panel{padding:11px}.chat-config{flex-direction:column;align-items:stretch}.chat-config select{max-width:none}.chat-message{max-width:96%}.chat-foot{font-size:8px}}
+
+.memory-action{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #304334;background:#111b14;color:#b9d4ad;border-radius:7px;padding:9px 10px;font:9px 'DM Mono',monospace;white-space:nowrap;cursor:pointer}
+.memory-action:hover{border-color:#8dbd73;color:#dff4d5}
+.history-list{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px;padding:10px;border:1px solid #202d23;border-radius:8px;background:#0a110c}
+.history-list>span{font:9px 'DM Mono',monospace;letter-spacing:.1em;color:#7e987e}
+.history-list button{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#142017;border:1px solid #2b3b2e;border-radius:5px;color:#c9d8c9;padding:6px 8px;font-size:10px;cursor:pointer}
+@media(max-width:700px){.chat-config{flex-wrap:wrap}.token-field{flex-basis:100%}.chat-config select{flex:1;max-width:none}.memory-action{flex:1}}
