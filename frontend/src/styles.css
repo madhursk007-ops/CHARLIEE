@@ -37,3 +37,30 @@
 .history-list>span{font:9px 'DM Mono',monospace;letter-spacing:.1em;color:#7e987e}
 .history-list button{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#142017;border:1px solid #2b3b2e;border-radius:5px;color:#c9d8c9;padding:6px 8px;font-size:10px;cursor:pointer}
 @media(max-width:700px){.chat-config{flex-wrap:wrap}.token-field{flex-basis:100%}.chat-config select{flex:1;max-width:none}.memory-action{flex:1}}
+
+
+/* CHARLIEE command-centre visual refresh */
+:root{color:#eaf2f8;background:#080c14}
+body{background:radial-gradient(ellipse at 78% 0%,#152b40 0%,#0a111d 42%,#080c14 78%)}
+.rail{background:#080e18;border-color:#223247;width:68px}
+.brand-mark{border-color:#7bd8ff;color:#b4edff;box-shadow:0 0 24px #51bfff35}
+.workspace{width:min(1320px,calc(100% - 68px));margin-left:68px;padding:30px clamp(18px,4vw,58px) 26px}
+.topbar{border-color:#26374b}.eyebrow{color:#79ccec}.topbar h1{letter-spacing:-.04em}
+.hero{border:1px solid #2a4158;border-radius:18px;background:linear-gradient(115deg,#142338,#101c2c 58%,#0b1522);padding:36px 5%;min-height:270px;box-shadow:0 20px 70px #0004}
+.hero h2 em{color:#8bdcff}.hero p{color:#a3b4c6}
+.orb-core{background:radial-gradient(circle at 35% 28%,#e5fbff,#7bdcff 25%,#267da9 56%,#102338 76%);box-shadow:0 0 75px #48bfff55,inset -12px -14px 25px #06111d}
+.orbit{border-color:#7fd9ff55}
+.section-heading h3{letter-spacing:-.03em}.chat-panel{border-color:#2a4057;border-radius:14px;background:linear-gradient(145deg,#111d2d,#0b1320);box-shadow:0 20px 60px #0004}
+.chat-config select,.token-field{background:#0b1522;border-color:#30485f;color:#cde5f2;border-radius:9px}
+.messages{background:#080f19;border-color:#25394f;border-radius:11px;min-height:230px}
+.chat-message{background:#122033;border-color:#2c455e;border-radius:10px}.chat-message.user{background:#142c3b;border-color:#356783}
+.chat-message>span{color:#82d7f6}.empty-chat{color:#91dfff}.empty-chat strong{color:#eaf6ff}
+.composer textarea{background:#0a1421;border-color:#30475f;border-radius:10px}.composer textarea:focus{border-color:#80d9ff;box-shadow:0 0 0 3px #62c9f51b}
+.composer button{background:linear-gradient(135deg,#b3efff,#69cbed);border-color:#8adfff;color:#071521;border-radius:10px}
+.memory-action{background:#142337;border-color:#34516a;color:#cce4f1;border-radius:8px}
+.module{background:linear-gradient(145deg,#121f30,#0c1623);border-color:#2b4057;border-radius:11px}.module-icon{background:#122b3e;border-color:#34566d;color:#8bdcff}
+.tag{color:#9de3fb;border-color:#355d74}.tag.subdued{color:#a0adbb;border-color:#3b4a5b}
+.history-list{background:#0b1522;border-color:#263b51}.history-list button{background:#15273b;border-color:#35516a;color:#d8eaf5}
+.chat-foot,footer,.muted{color:#7d91a8}
+@media(max-width:700px){.rail{width:50px}.workspace{width:calc(100% - 50px);margin-left:50px;padding:22px 13px}.hero{border-radius:14px;min-height:300px;padding:30px 22px}.hero h2{font-size:37px}.orb{opacity:.5;right:-72px}.chat-config{gap:8px}.modules{grid-template-columns:1fr}}
+@media(max-width:420px){.rail{width:44px}.workspace{width:calc(100% - 44px);margin-left:44px;padding:18px 10px}.hero h2{font-size:32px}}
