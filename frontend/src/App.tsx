@@ -97,6 +97,39 @@ export default function App() {
     }
   }
 
+  async function planTask() {
+    const task = message.trim();
+    if (!task || busy) return;
+    if (!token.trim()) {
+      setError("Enter the CHARLIEE access token before planning a task.");
+      return;
+    }
+    setError("");
+    setBusy(true);
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/agent/plan`, {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ task, provider }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || `Request failed (${response.status})`);
+      const summary = [
+        `TASK PLAN: ${data.objective}`,
+        ...data.steps.map((step: { title: string; action: string; risk: string; approval_required: boolean }, index: number) =>
+          `${index + 1}. ${step.title} [${step.risk}] — ${step.action} ${step.approval_required ? "(APPROVAL REQUIRED)" : "(READ ONLY)"}`
+        ),
+        data.limitations.length ? `Limitations: ${data.limitations.join("; ")}` : "",
+        "Planning only. No actions were executed.",
+      ].filter(Boolean).join("\\n");
+      setMessages((current) => [...current, { role: "user", content: `Plan: ${task}` }, { role: "assistant", content: summary }]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to create task plan.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function startNewConversation() {
     setConversationId(null);
     setMessages([]);
@@ -132,6 +165,7 @@ export default function App() {
               <option value="cloud">Cloud AI · OpenAI</option>
               <option value="local">Local AI · Ollama</option>
             </select>
+            <button className="memory-action" type="button" onClick={planTask} disabled={busy || !message.trim()}><Workflow size={14} /> Plan task</button>
             <button className="memory-action" type="button" onClick={loadHistory}><History size={14} /> Restore latest</button>
             <button className="memory-action" type="button" onClick={startNewConversation}><Plus size={14} /> New chat</button>
           </div>
