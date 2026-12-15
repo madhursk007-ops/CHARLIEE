@@ -1,15 +1,16 @@
 import { FormEvent, useState } from "react";
 import {
   Activity, BrainCircuit, Cpu, KeyRound, Send, ShieldCheck,
-  Workflow, LoaderCircle, MessageSquare, LockKeyhole
+  Workflow, LoaderCircle, MessageSquare, LockKeyhole, History, Plus
 } from "lucide-react";
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
+type SavedConversation = { id: number; title: string };
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "https://charliee-api-6fj5.onrender.com";
 
 const modules = [
   { name: "Intelligence", detail: "Cloud and local model routing", icon: BrainCircuit, state: "Foundation" },
-  { name: "Memory", detail: "Conversation, knowledge and graph", icon: Cpu, state: "Planned" },
+  { name: "Memory", detail: "Persistent conversation history and controls", icon: Cpu, state: "Phase 01" },
   { name: "Automation", detail: "Scoped PC and browser tools", icon: Workflow, state: "Disabled" },
   { name: "Security", detail: "Permissions, approvals and audit", icon: ShieldCheck, state: "Foundation" },
 ];
@@ -19,8 +20,52 @@ export default function App() {
   const [message, setMessage] = useState("");
   const [provider, setProvider] = useState<"cloud" | "local">("cloud");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [conversationId, setConversationId] = useState<number | null>(null);
+  const [savedConversations, setSavedConversations] = useState<SavedConversation[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  function authHeaders() {
+    return { "Content-Type": "application/json", "Authorization": `Bearer ${token.trim()}` };
+  }
+
+  async function loadHistory() {
+    if (!token.trim()) {
+      setError("Enter the CHARLIEE access token before loading memory.");
+      return;
+    }
+    setError("");
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/memory/conversations`, { headers: authHeaders() });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || `Request failed (${response.status})`);
+      setSavedConversations(data.map((item: SavedConversation) => ({ id: item.id, title: item.title })));
+      if (data.length > 0) {
+        const latest = data[0];
+        const detailResponse = await fetch(`${API_BASE}/api/v1/memory/conversations/${latest.id}`, { headers: authHeaders() });
+        const detail = await detailResponse.json();
+        if (!detailResponse.ok) throw new Error(detail.detail || "Unable to restore conversation.");
+        setConversationId(detail.id);
+        setMessages(detail.messages.map((item: ChatMessage) => ({ role: item.role, content: item.content })));
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load conversation memory.");
+    }
+  }
+
+  async function restoreConversation(id: number) {
+    if (!token.trim()) return;
+    setError("");
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/memory/conversations/${id}`, { headers: authHeaders() });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Unable to restore conversation.");
+      setConversationId(data.id);
+      setMessages(data.messages.map((item: ChatMessage) => ({ role: item.role, content: item.content })));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to restore conversation.");
+    }
+  }
 
   async function sendMessage(event: FormEvent) {
     event.preventDefault();
@@ -37,14 +82,12 @@ export default function App() {
     try {
       const response = await fetch(`${API_BASE}/api/v1/chat`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token.trim()}`,
-        },
-        body: JSON.stringify({ message: prompt, provider }),
+        headers: authHeaders(),
+        body: JSON.stringify({ message: prompt, provider, conversation_id: conversationId }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || `Request failed (${response.status})`);
+      setConversationId(data.conversation_id);
       setMessages((current) => [...current, { role: "assistant", content: data.reply }]);
     } catch (err) {
       const detail = err instanceof Error ? err.message : "Unable to reach CHARLIEE API.";
@@ -52,6 +95,12 @@ export default function App() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function startNewConversation() {
+    setConversationId(null);
+    setMessages([]);
+    setError("");
   }
 
   return (
@@ -68,9 +117,9 @@ export default function App() {
         </header>
         <section className="hero">
           <div className="hero-copy">
-            <span className="eyebrow">SYSTEM INITIALIZED · CORE 0.3</span>
+            <span className="eyebrow">SYSTEM INITIALIZED · CORE 0.4</span>
             <h2>Your assistant.<br /><em>Your infrastructure.</em></h2>
-            <p>CHARLIEE now has a live API foundation and explicit cloud/local model routing. Device automation remains disabled until its permission and execution layers are implemented.</p>
+            <p>CHARLIEE now stores conversations and can restore recent sessions. Device automation remains disabled until its permission and execution layers are implemented.</p>
           </div>
           <div className="orb"><div className="orb-core" /><div className="orbit orbit-one" /><div className="orbit orbit-two" /></div>
         </section>
@@ -83,10 +132,20 @@ export default function App() {
               <option value="cloud">Cloud AI · OpenAI</option>
               <option value="local">Local AI · Ollama</option>
             </select>
+            <button className="memory-action" type="button" onClick={loadHistory}><History size={14} /> Restore latest</button>
+            <button className="memory-action" type="button" onClick={startNewConversation}><Plus size={14} /> New chat</button>
           </div>
+          {savedConversations.length > 0 && (
+            <div className="history-list">
+              <span>RECENT MEMORY</span>
+              {savedConversations.slice(0, 5).map((item) => (
+                <button type="button" key={item.id} onClick={() => restoreConversation(item.id)}>{item.title}</button>
+              ))}
+            </div>
+          )}
           <div className="messages" aria-live="polite">
             {messages.length === 0 ? (
-              <div className="empty-chat"><MessageSquare size={22} /><strong>Conversation starts here</strong><span>Cloud AI requires an OpenAI API key configured on the Render backend.</span></div>
+              <div className="empty-chat"><MessageSquare size={22} /><strong>Conversation starts here</strong><span>Messages are saved to CHARLIEE memory after a successful model response.</span></div>
             ) : messages.map((item, index) => (
               <article className={`chat-message ${item.role}`} key={index}>
                 <span>{item.role === "user" ? "YOU" : "CHARLIEE"}</span><p>{item.content}</p>
@@ -99,7 +158,7 @@ export default function App() {
             <textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Give CHARLIEE a task..." rows={2} maxLength={12000} />
             <button type="submit" disabled={busy || !message.trim()} aria-label="Send message"><Send size={17} /></button>
           </form>
-          <div className="chat-foot"><LockKeyhole size={12} /> Token is kept in page memory and is not saved to browser storage.</div>
+          <div className="chat-foot"><LockKeyhole size={12} /> Token is kept in page memory and is not saved to browser storage. Memory is single-owner.</div>
         </section>
 
         <div className="section-heading"><div><span className="eyebrow">SYSTEM MODULES</span><h3>Capability overview</h3></div><span className="muted">PHASE 01</span></div>
@@ -112,7 +171,7 @@ export default function App() {
             </article>
           ))}
         </section>
-        <footer><span>CHARLIEE CORE · v0.3.0</span><span>PERMISSION-GATED BY DESIGN</span></footer>
+        <footer><span>CHARLIEE CORE · v0.4.0</span><span>PERMISSION-GATED BY DESIGN</span></footer>
       </section>
     </main>
   );
