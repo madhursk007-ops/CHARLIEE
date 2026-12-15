@@ -14,7 +14,7 @@ class FakeProvider(ModelProvider):
 @pytest.mark.asyncio
 async def test_router_uses_local_provider() -> None:
     router = ModelRouter(local_provider=FakeProvider())
-    result = await router.chat([ChatMessage(role="user", content="hello")])
+    result = await router.chat([ChatMessage(role="user", content="hello")], provider="local")
     assert result.content == "echo: hello"
     assert result.provider == "fake"
 
