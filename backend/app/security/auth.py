@@ -10,7 +10,8 @@ class AccessTokenMiddleware(BaseHTTPMiddleware):
     """Single-user bearer-token gate for protected API routes."""
 
     async def dispatch(self, request: Request, call_next):
-        if not request.url.path.startswith("/api/v1/"):
+        # Browser CORS preflight requests do not carry bearer credentials.
+        if request.method == "OPTIONS" or not request.url.path.startswith("/api/v1/"):
             return await call_next(request)
 
         settings = get_settings()
