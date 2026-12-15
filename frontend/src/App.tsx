@@ -8,6 +8,8 @@ import {
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 type SavedConversation = { id: number; title: string };
+type Approval = { id: number; tool_name: string; arguments: { title?: string; body?: string }; status: string; risk: string; result?: { note_id?: number } | null };
+type Preferences = { theme: string; voice_enabled: boolean; sound_enabled: boolean; wallpaper_enabled: boolean; widgets: string[] };
 type StatusData = {
   version?: string;
   ai_providers?: { local_configured?: boolean; cloud_configured?: boolean; cloud_model?: string | null };
@@ -49,6 +51,10 @@ export default function App() {
   const [wallpaperEnabled, setWallpaperEnabled] = useState(true);
   const [widgets, setWidgets] = useState(["memory", "agents", "devices"]);
   const [showWidgets, setShowWidgets] = useState(false);
+  const [approvals, setApprovals] = useState<Approval[]>([]);
+  const [noteTitle, setNoteTitle] = useState("");
+  const [noteBody, setNoteBody] = useState("");
+  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
 
   const configuredProvider = useMemo(() => provider === "cloud" ? status?.ai_providers?.cloud_configured : status?.ai_providers?.local_configured, [provider, status]);
 
@@ -89,6 +95,81 @@ export default function App() {
     void check();
     const interval = window.setInterval(check, 30000);
     return () => { active = false; window.clearInterval(interval); };
+  }, [token]);
+
+  async function loadApprovals() {
+    if (!token.trim()) return;
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/automation/approvals?status=pending`, { headers: authHeaders() });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Could not load approvals.");
+      setApprovals(data);
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not load approvals."); }
+  }
+
+  async function loadPreferences() {
+    if (!token.trim()) return;
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/settings`, { headers: authHeaders() });
+      const data: Preferences = await response.json();
+      if (!response.ok) throw new Error("Could not load saved settings.");
+      setVoiceEnabled(data.voice_enabled);
+      setSoundEnabled(data.sound_enabled);
+      setWallpaperEnabled(data.wallpaper_enabled);
+      setWidgets(data.widgets);
+      setPreferencesLoaded(true);
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not load settings."); }
+  }
+
+  async function savePreference(change: Partial<Preferences>) {
+    if (!token.trim()) { setError("Enter your API access token to save settings across sessions."); return; }
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/settings`, {
+        method: "PATCH", headers: authHeaders(), body: JSON.stringify(change),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Could not save settings.");
+      setPreferencesLoaded(true);
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not save settings."); }
+  }
+
+  async function requestNoteApproval() {
+    if (!token.trim()) { setError("Enter your API access token before creating an approval request."); return; }
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/automation/approvals`, {
+        method: "POST", headers: authHeaders(),
+        body: JSON.stringify({ tool_name: "notes.create", arguments: { title: noteTitle, body: noteBody } }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Could not create approval request.");
+      setNoteTitle(""); setNoteBody(""); await loadApprovals();
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not create approval request."); }
+  }
+
+  async function decideApproval(id: number, decision: "approve" | "reject") {
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/automation/approvals/${id}/decision`, {
+        method: "POST", headers: authHeaders(), body: JSON.stringify({ decision }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Approval decision failed.");
+      await loadApprovals();
+    } catch (err) { setError(err instanceof Error ? err.message : "Approval decision failed."); }
+  }
+
+  async function executeApproval(id: number) {
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/automation/approvals/${id}/execute`, {
+        method: "POST", headers: authHeaders(),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Execution failed.");
+      await loadApprovals();
+    } catch (err) { setError(err instanceof Error ? err.message : "Execution failed."); }
+  }
+
+  useEffect(() => {
+    if (token.trim()) { void loadPreferences(); void loadApprovals(); }
   }, [token]);
 
   async function loadHistory() {
@@ -181,7 +262,10 @@ export default function App() {
   }
 
   function startNewConversation() { setConversationId(null); setMessages([]); setError(""); window.speechSynthesis?.cancel(); }
-  function toggleWidget(name: string) { setWidgets((current) => current.includes(name) ? current.filter((item) => item !== name) : [...current, name]); }
+  function toggleWidget(name: string) {
+    const next = widgets.includes(name) ? widgets.filter((item) => item !== name) : [...widgets, name];
+    setWidgets(next); void savePreference({ widgets: next });
+  }
 
   return (
     <main className={`app-shell ${wallpaperEnabled ? "wallpaper-on" : ""}`}>
@@ -204,8 +288,8 @@ export default function App() {
           <div className="breadcrumb"><span>CHARLIEE</span><ChevronRight size={13} /><strong>{activeNav}</strong></div>
           <div className="top-actions">
             <div className={`connection-pill ${statusState}`}><span className="status-dot" />{statusState === "online" ? "API CONNECTED" : statusState === "offline" ? "API UNAVAILABLE" : "CONNECTING"}</div>
-            <button className={voiceEnabled ? "icon-button selected" : "icon-button"} title="Toggle spoken replies" onClick={() => setVoiceEnabled(!voiceEnabled)}>{voiceEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>
-            <button className={soundEnabled ? "icon-button selected" : "icon-button"} title="Toggle interface sounds" onClick={() => setSoundEnabled(!soundEnabled)}>{soundEnabled ? <AudioLines size={16} /> : <VolumeX size={16} />}</button>
+            <button className={voiceEnabled ? "icon-button selected" : "icon-button"} title="Toggle spoken replies" onClick={() => { const next = !voiceEnabled; setVoiceEnabled(next); void savePreference({ voice_enabled: next }); }}>{voiceEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>
+            <button className={soundEnabled ? "icon-button selected" : "icon-button"} title="Toggle interface sounds" onClick={() => { const next = !soundEnabled; setSoundEnabled(next); void savePreference({ sound_enabled: next }); }}>{soundEnabled ? <AudioLines size={16} /> : <VolumeX size={16} />}</button>
             <button className="avatar-button" title="CHARLIEE core">C</button>
           </div>
         </header>
@@ -213,7 +297,7 @@ export default function App() {
         <div className="content">
           <section className="welcome-row">
             <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR PERSONAL INTELLIGENCE</div><h1>Command <em>center.</em></h1><p>One interface for intelligence, memory and controlled automation.</p></div>
-            <div className="date-chip"><Radio size={14} /> LIVE SYSTEM VIEW <span className="live-dot" /></div>
+            <button className="date-chip" onClick={() => { const next = !wallpaperEnabled; setWallpaperEnabled(next); void savePreference({ wallpaper_enabled: next }); }}><Radio size={14} /> WALLPAPER {wallpaperEnabled ? "ON" : "OFF"} <span className="live-dot" /></button>
           </section>
 
           <section className="core-panel">
@@ -256,13 +340,30 @@ export default function App() {
               <section className="side-card access-card"><div className="card-heading"><span>SECURE ACCESS</span><LockKeyhole size={14} /></div><label className="token-input"><KeyRound size={14} /><input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="API access token" /></label><small>Used only for authenticated API requests in this tab.</small></section>
               <section className="side-card"><div className="card-heading"><span>INTELLIGENCE ROUTE</span><BrainCircuit size={15} /></div><div className="route-row"><span className="route-indicator" /><div><strong>{provider === "cloud" ? "Cloud model" : "Local model"}</strong><small>{configuredProvider === true ? "Configured on API" : configuredProvider === false ? "Not configured on API" : "Configuration not verified"}</small></div><span className="route-state">{configuredProvider === true ? "READY" : "CHECK"}</span></div><div className="route-foot">Selected route: {provider.toUpperCase()}</div></section>
               {widgets.includes("memory") && <section className="side-card"><div className="card-heading"><span>MEMORY SYSTEM</span><Database size={15} /></div><div className="metric-row"><strong>{savedConversations.length || "—"}</strong><span>Recent sessions loaded</span></div><button className="card-link" onClick={() => void loadHistory()}>Load conversation memory <ChevronRight size={14} /></button></section>}
-              {widgets.includes("agents") && <section className="side-card"><div className="card-heading"><span>AGENT FRAMEWORK</span><Workflow size={15} /></div><div className="capability-line"><CheckCircle2 size={14} /><span>Task planning</span><b>AVAILABLE</b></div><div className="capability-line muted-line"><Activity size={14} /><span>Tool execution</span><b>NOT BUILT</b></div></section>}
+              {widgets.includes("agents") && <section className="side-card"><div className="card-heading"><span>AGENT FRAMEWORK</span><Workflow size={15} /></div><div className="capability-line"><CheckCircle2 size={14} /><span>Task planning</span><b>AVAILABLE</b></div><div className="capability-line"><Activity size={14} /><span>Tool execution</span><b>APPROVAL-GATED</b></div></section>}
               {widgets.includes("devices") && <section className="side-card"><div className="card-heading"><span>CONNECTED DEVICES</span><Monitor size={15} /></div><div className="device-line"><Smartphone size={15} /><span>Android</span><b>NOT PAIRED</b></div><div className="device-line"><Monitor size={15} /><span>Desktop</span><b>NOT CONNECTED</b></div></section>}
             </aside>
           </section>
 
           <section className="system-strip"><div className="strip-heading"><div><span className="eyebrow">SYSTEM TELEMETRY</span><h2>Live status</h2></div><span className={`connection-pill ${statusState}`}><span className="status-dot" />{statusState.toUpperCase()}</span></div>
-            <div className="telemetry-grid"><div className="telemetry-item"><Activity size={16} /><span>API SERVICE</span><strong>{statusState === "online" ? "RESPONDING" : statusState === "offline" ? "UNAVAILABLE" : "CHECKING"}</strong></div><div className="telemetry-item"><BrainCircuit size={16} /><span>AI PROVIDER</span><strong>{configuredProvider === true ? "CONFIGURED" : configuredProvider === false ? "NOT CONFIGURED" : "UNVERIFIED"}</strong></div><div className="telemetry-item"><Workflow size={16} /><span>TASK PLANNING</span><strong>{status?.agent?.task_planning?.toUpperCase() || "UNKNOWN"}</strong></div><div className="telemetry-item"><ShieldCheck size={16} /><span>EXECUTION LAYER</span><strong>NOT IMPLEMENTED</strong></div></div>
+            <div className="telemetry-grid"><div className="telemetry-item"><Activity size={16} /><span>API SERVICE</span><strong>{statusState === "online" ? "RESPONDING" : statusState === "offline" ? "UNAVAILABLE" : "CHECKING"}</strong></div><div className="telemetry-item"><BrainCircuit size={16} /><span>AI PROVIDER</span><strong>{configuredProvider === true ? "CONFIGURED" : configuredProvider === false ? "NOT CONFIGURED" : "UNVERIFIED"}</strong></div><div className="telemetry-item"><Workflow size={16} /><span>TASK PLANNING</span><strong>{status?.agent?.task_planning?.toUpperCase() || "UNKNOWN"}</strong></div><div className="telemetry-item"><ShieldCheck size={16} /><span>EXECUTION LAYER</span><strong>ALLOWLIST + APPROVAL</strong></div></div>
+          </section>
+
+          <section className="automation-centre">
+            <div className="strip-heading"><div><span className="eyebrow">CONTROLLED ACTIONS</span><h2>Approval centre</h2></div><button className="text-button" onClick={() => void loadApprovals()}><History size={13} /> Refresh queue</button></div>
+            <p className="automation-note">CHARLIEE can currently create private notes only. Every write requires approval and a separate execution command. Unknown tools and arbitrary commands are rejected.</p>
+            <div className="note-request">
+              <input value={noteTitle} onChange={(e) => setNoteTitle(e.target.value)} placeholder="Note title" maxLength={120} />
+              <textarea value={noteBody} onChange={(e) => setNoteBody(e.target.value)} placeholder="Content to save in CHARLIEE memory..." rows={2} maxLength={5000} />
+              <button className="plan-button" onClick={() => void requestNoteApproval()} disabled={!noteTitle.trim() || !noteBody.trim()}>Request approval</button>
+            </div>
+            <div className="approval-list">
+              {approvals.length === 0 ? <div className="approval-empty">No pending approval requests.</div> : approvals.map((item) => <article className="approval-item" key={item.id}>
+                <div><strong>{item.arguments.title || item.tool_name}</strong><p>{item.arguments.body || "Registered action"}</p><small>REQUEST #{item.id} · {item.risk.toUpperCase()} · {item.status.toUpperCase()}</small></div>
+                <div className="approval-actions"><button onClick={() => void decideApproval(item.id, "approve")}>Approve</button><button onClick={() => void decideApproval(item.id, "reject")}>Reject</button></div>
+              </article>)}
+            </div>
+            <div className="settings-status"><LockKeyhole size={13} /> {preferencesLoaded ? "Preferences are saved to the backend." : "Enter your API token to load and save persistent preferences."}</div>
           </section>
 
           <footer className="footer"><span>CHARLIEE · PERSONAL AI OPERATING SYSTEM</span><span>PERMISSION-GATED BY DESIGN <i /> {status?.version ? `API v${status.version}` : "API VERSION UNKNOWN"}</span></footer>
