@@ -100,10 +100,10 @@ export default function App() {
   async function loadApprovals() {
     if (!token.trim()) return;
     try {
-      const response = await fetch(`${API_BASE}/api/v1/automation/approvals?status=pending`, { headers: authHeaders() });
+      const response = await fetch(`${API_BASE}/api/v1/automation/approvals`, { headers: authHeaders() });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Could not load approvals.");
-      setApprovals(data);
+      setApprovals(data.filter((item: Approval) => item.status === "pending" || item.status === "approved"));
     } catch (err) { setError(err instanceof Error ? err.message : "Could not load approvals."); }
   }
 
@@ -360,7 +360,7 @@ export default function App() {
             <div className="approval-list">
               {approvals.length === 0 ? <div className="approval-empty">No pending approval requests.</div> : approvals.map((item) => <article className="approval-item" key={item.id}>
                 <div><strong>{item.arguments.title || item.tool_name}</strong><p>{item.arguments.body || "Registered action"}</p><small>REQUEST #{item.id} · {item.risk.toUpperCase()} · {item.status.toUpperCase()}</small></div>
-                <div className="approval-actions"><button onClick={() => void decideApproval(item.id, "approve")}>Approve</button><button onClick={() => void decideApproval(item.id, "reject")}>Reject</button></div>
+                <div className="approval-actions">{item.status === "pending" ? <><button onClick={() => void decideApproval(item.id, "approve")}>Approve</button><button onClick={() => void decideApproval(item.id, "reject")}>Reject</button></> : <button onClick={() => void executeApproval(item.id)}>Execute approved action</button>}</div>
               </article>)}
             </div>
             <div className="settings-status"><LockKeyhole size={13} /> {preferencesLoaded ? "Preferences are saved to the backend." : "Enter your API token to load and save persistent preferences."}</div>
