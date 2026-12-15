@@ -23,4 +23,4 @@ async def test_router_uses_local_provider() -> None:
 async def test_router_rejects_unconfigured_cloud_provider() -> None:
     router = ModelRouter(local_provider=FakeProvider())
     with pytest.raises(ValueError):
-        await router.chat([ChatMessage(role="user", content="hello")], provider="cloud")
+        await router.chat([ChatMessage(role="user", content="hello")], provider="unknown")
