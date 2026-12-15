@@ -43,7 +43,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState<StatusData | null>(null);
-  const [statusState, setStatusState] = useState<"checking" | "online" | "offline">("checking");
+  const [statusState, setStatusState] = useState<"checking" | "online" | "offline" | "locked">("checking");
   const [activeNav, setActiveNav] = useState("Overview");
   const [listening, setListening] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
@@ -84,12 +84,23 @@ export default function App() {
     let active = true;
     const check = async () => {
       try {
-        const response = await fetch(`${API_BASE}/api/v1/system/status`, { headers: token.trim() ? authHeaders() : undefined });
+        // The public health endpoint verifies uptime; protected telemetry needs a token.
+        if (!token.trim()) {
+          const health = await fetch(`${API_BASE}/health`);
+          if (!health.ok) throw new Error("Health check failed");
+          if (active) { setStatus(null); setStatusState("locked"); }
+          return;
+        }
+        const response = await fetch(`${API_BASE}/api/v1/system/status`, { headers: authHeaders() });
+        if (response.status === 401) {
+          if (active) { setStatus(null); setStatusState("locked"); }
+          return;
+        }
         if (!response.ok) throw new Error("Status unavailable");
         const data = await response.json();
         if (active) { setStatus(data); setStatusState("online"); }
       } catch {
-        if (active) setStatusState("offline");
+        if (active) { setStatus(null); setStatusState("offline"); }
       }
     };
     void check();
@@ -287,7 +298,7 @@ export default function App() {
         <header className="topbar">
           <div className="breadcrumb"><span>CHARLIEE</span><ChevronRight size={13} /><strong>{activeNav}</strong></div>
           <div className="top-actions">
-            <div className={`connection-pill ${statusState}`}><span className="status-dot" />{statusState === "online" ? "API CONNECTED" : statusState === "offline" ? "API UNAVAILABLE" : "CONNECTING"}</div>
+            <div className={`connection-pill ${statusState}`}><span className="status-dot" />{statusState === "online" ? "API CONNECTED" : statusState === "offline" ? "API UNAVAILABLE" : statusState === "locked" ? "AUTH REQUIRED" : "CONNECTING"}</div>
             <button className={voiceEnabled ? "icon-button selected" : "icon-button"} title="Toggle spoken replies" onClick={() => { const next = !voiceEnabled; setVoiceEnabled(next); void savePreference({ voice_enabled: next }); }}>{voiceEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>
             <button className={soundEnabled ? "icon-button selected" : "icon-button"} title="Toggle interface sounds" onClick={() => { const next = !soundEnabled; setSoundEnabled(next); void savePreference({ sound_enabled: next }); }}>{soundEnabled ? <AudioLines size={16} /> : <VolumeX size={16} />}</button>
             <button className="avatar-button" title="CHARLIEE core">C</button>
@@ -346,7 +357,7 @@ export default function App() {
           </section>
 
           <section className="system-strip"><div className="strip-heading"><div><span className="eyebrow">SYSTEM TELEMETRY</span><h2>Live status</h2></div><span className={`connection-pill ${statusState}`}><span className="status-dot" />{statusState.toUpperCase()}</span></div>
-            <div className="telemetry-grid"><div className="telemetry-item"><Activity size={16} /><span>API SERVICE</span><strong>{statusState === "online" ? "RESPONDING" : statusState === "offline" ? "UNAVAILABLE" : "CHECKING"}</strong></div><div className="telemetry-item"><BrainCircuit size={16} /><span>AI PROVIDER</span><strong>{configuredProvider === true ? "CONFIGURED" : configuredProvider === false ? "NOT CONFIGURED" : "UNVERIFIED"}</strong></div><div className="telemetry-item"><Workflow size={16} /><span>TASK PLANNING</span><strong>{status?.agent?.task_planning?.toUpperCase() || "UNKNOWN"}</strong></div><div className="telemetry-item"><ShieldCheck size={16} /><span>EXECUTION LAYER</span><strong>ALLOWLIST + APPROVAL</strong></div></div>
+            <div className="telemetry-grid"><div className="telemetry-item"><Activity size={16} /><span>API SERVICE</span><strong>{statusState === "online" ? "RESPONDING" : statusState === "offline" ? "UNAVAILABLE" : statusState === "locked" ? "AUTH REQUIRED" : "CHECKING"}</strong></div><div className="telemetry-item"><BrainCircuit size={16} /><span>AI PROVIDER</span><strong>{configuredProvider === true ? "CONFIGURED" : configuredProvider === false ? "NOT CONFIGURED" : "UNVERIFIED"}</strong></div><div className="telemetry-item"><Workflow size={16} /><span>TASK PLANNING</span><strong>{status?.agent?.task_planning?.toUpperCase() || "UNKNOWN"}</strong></div><div className="telemetry-item"><ShieldCheck size={16} /><span>EXECUTION LAYER</span><strong>ALLOWLIST + APPROVAL</strong></div></div>
           </section>
 
           <section className="automation-centre">
