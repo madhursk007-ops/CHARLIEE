@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.routes.agent import router as agent_router
 from app.api.routes.chat import router as chat_router
 from app.api.routes.memory import router as memory_router
 from app.config import get_settings
@@ -20,7 +21,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.4.0",
+    version="0.5.0",
     description="Local-first personal AI operating system API",
     lifespan=lifespan,
 )
@@ -36,6 +37,7 @@ app.add_middleware(AccessTokenMiddleware)
 
 app.include_router(chat_router)
 app.include_router(memory_router)
+app.include_router(agent_router)
 
 
 @app.get("/health", tags=["system"])
@@ -47,6 +49,7 @@ async def health() -> dict[str, str]:
 async def system_status() -> dict[str, object]:
     return {
         "application": settings.app_name,
+        "version": app.version,
         "environment": settings.app_env,
         "ai_providers": {
             "local_configured": bool(settings.ollama_model),
@@ -54,8 +57,15 @@ async def system_status() -> dict[str, object]:
             "cloud_model": settings.openai_model if settings.openai_api_key else None,
         },
         "memory": {"conversation_storage": "sqlalchemy", "database": "configured"},
+        "agent": {
+            "task_planning": "enabled",
+            "tool_execution": "not_implemented",
+            "approval_workflow": "not_implemented",
+        },
+        "devices": {"android": "not_paired", "pc": "not_connected"},
         "safety": {
             "approval_gate_required_for_external_actions": True,
             "automation_enabled": False,
         },
     }
+}
