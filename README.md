@@ -6,6 +6,14 @@ A local-first, cross-platform personal AI operating system. CHARLIEE combines lo
 
 This repository contains the initial foundation. It is not yet a complete assistant. Features are implemented incrementally and are considered complete only when their tests pass.
 
+## Current implementation status
+
+- Chat, conversation history, basic memory, task planning and approval-gated note actions.
+- Job Operations workspace with a database-backed opportunity tracker, duplicate source-URL prevention, verification state, application stages, and fields for tailored resumes and answers.
+- Automated job discovery, persistent cloud database configuration, browser form assistance, scheduled execution, and Android pairing are not yet complete. The current Render API has no `DATABASE_URL`; its default SQLite file on a free web service must not be treated as durable storage across restarts or redeploys.
+
+Job Operations API: `GET/POST /api/v1/jobs`, `PATCH /api/v1/jobs/{id}`, and `GET /api/v1/jobs/summary`. All API routes remain behind CHARLIEE authentication in production.
+
 ## Architecture
 
 - **Backend:** Python 3.11+, FastAPI, Pydantic, SQLAlchemy
