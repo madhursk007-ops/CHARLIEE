@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.routes.auth import router as auth_router
 from app.api.routes.agent import router as agent_router
 from app.api.routes.automation import router as automation_router
 from app.api.routes.chat import router as chat_router
@@ -33,9 +34,11 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
+    allow_credentials=True,
 )
 app.add_middleware(AccessTokenMiddleware)
 
+app.include_router(auth_router)
 app.include_router(chat_router)
 app.include_router(memory_router)
 app.include_router(agent_router)
