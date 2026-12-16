@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import CoreScene from "./CoreScene";
 import {
   Activity, AudioLines, Bot, BrainCircuit, CheckCircle2, ChevronRight, Command,
   Cpu, Database, History, KeyRound, LayoutDashboard, LockKeyhole, Mic, MicOff,
@@ -323,11 +324,7 @@ export default function App() {
           <section className="core-panel">
             <div className="core-grid" />
             <div className="core-copy"><span className="core-kicker"><Sparkles size={13} /> CHARLIEE INTELLIGENCE CORE</span><h2>Ready when<br />you are.</h2><p>Ask a question, create a plan, or continue where you left off.</p><div className="core-status"><span className="live-dot" /> CORE STANDBY <span className="status-divider" /> {provider.toUpperCase()} ROUTE</div></div>
-            <div className="core-visual" aria-label="Animated holographic CHARLIEE core">
-              <div className="core-halo halo-a" /><div className="core-halo halo-b" /><div className="core-ring ring-a" /><div className="core-ring ring-b" /><div className="core-ring ring-c" />
-              <div className="core-sphere"><div className="sphere-shine" /><div className="sphere-line" /><div className="sphere-center">C</div></div>
-              <div className="core-scan" /><div className="core-label label-top">NEURAL LINK <b>ACTIVE</b></div><div className="core-label label-bottom">CORE SYNC <b>01</b></div>
-            </div>
+            <div className="core-visual"><CoreScene active={busy} /><div className="core-label label-top">NEURAL LINK <b>{authenticated ? "ACTIVE" : "STANDBY"}</b></div><div className="core-label label-bottom">CORE SYNC <b>LIVE</b></div></div>
             <div className="panel-corner corner-tl" /><div className="panel-corner corner-br" />
           </section>
 
