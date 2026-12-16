@@ -35,6 +35,8 @@ const navItems = [
 
 export default function App() {
   const [token, setToken] = useState("");
+  const [authenticated, setAuthenticated] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [provider, setProvider] = useState<"cloud" | "local">("cloud");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -58,8 +60,27 @@ export default function App() {
 
   const configuredProvider = useMemo(() => provider === "cloud" ? status?.ai_providers?.cloud_configured : status?.ai_providers?.local_configured, [provider, status]);
 
-  function authHeaders() {
-    return { "Content-Type": "application/json", "Authorization": `Bearer ${token.trim()}` };
+  function authHeaders() { return { "Content-Type": "application/json" }; }
+
+  function apiFetch(path: string, init: RequestInit = {}) {
+    return fetch(`${API_BASE}${path}`, { ...init, credentials: "include", headers: { ...authHeaders(), ...(init.headers as Record<string, string> | undefined) } });
+  }
+
+  async function connectSession() {
+    if (!token.trim() || authBusy) return;
+    setAuthBusy(true); setError("");
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/auth/session`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ access_token: token.trim() }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Could not authenticate with CHARLIEE.");
+      setToken(""); setAuthenticated(true); setStatusState("online");
+    } catch (err) { setError(err instanceof Error ? err.message : "Authentication failed."); }
+    finally { setAuthBusy(false); }
+  }
+
+  async function disconnectSession() {
+    try { await fetch(`${API_BASE}/api/v1/auth/session`, { method: "DELETE", credentials: "include" }); }
+    finally { setAuthenticated(false); setPreferencesLoaded(false); setStatus(null); setStatusState("locked"); }
   }
 
   function playUiSound() {
@@ -84,34 +105,22 @@ export default function App() {
     let active = true;
     const check = async () => {
       try {
-        // The public health endpoint verifies uptime; protected telemetry needs a token.
-        if (!token.trim()) {
-          const health = await fetch(`${API_BASE}/health`);
-          if (!health.ok) throw new Error("Health check failed");
-          if (active) { setStatus(null); setStatusState("locked"); }
-          return;
-        }
-        const response = await fetch(`${API_BASE}/api/v1/system/status`, { headers: authHeaders() });
-        if (response.status === 401) {
-          if (active) { setStatus(null); setStatusState("locked"); }
-          return;
-        }
+        const response = await apiFetch("/api/v1/system/status");
+        if (response.status === 401) { if (active) { setStatus(null); setStatusState("locked"); setAuthenticated(false); } return; }
         if (!response.ok) throw new Error("Status unavailable");
         const data = await response.json();
-        if (active) { setStatus(data); setStatusState("online"); }
-      } catch {
-        if (active) { setStatus(null); setStatusState("offline"); }
-      }
+        if (active) { setStatus(data); setStatusState("online"); setAuthenticated(true); }
+      } catch { if (active) { setStatus(null); setStatusState("offline"); } }
     };
     void check();
     const interval = window.setInterval(check, 30000);
     return () => { active = false; window.clearInterval(interval); };
-  }, [token]);
+  }, []);
 
   async function loadApprovals() {
-    if (!token.trim()) return;
+    if (!authenticated) return;
     try {
-      const response = await fetch(`${API_BASE}/api/v1/automation/approvals`, { headers: authHeaders() });
+      const response = await apiFetch("/api/v1/automation/approvals", { headers: authHeaders() });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Could not load approvals.");
       setApprovals(data.filter((item: Approval) => item.status === "pending" || item.status === "approved"));
@@ -119,9 +128,9 @@ export default function App() {
   }
 
   async function loadPreferences() {
-    if (!token.trim()) return;
+    if (!authenticated) return;
     try {
-      const response = await fetch(`${API_BASE}/api/v1/settings`, { headers: authHeaders() });
+      const response = await apiFetch("/api/v1/settings", { headers: authHeaders() });
       const data: Preferences = await response.json();
       if (!response.ok) throw new Error("Could not load saved settings.");
       setVoiceEnabled(data.voice_enabled);
@@ -133,9 +142,9 @@ export default function App() {
   }
 
   async function savePreference(change: Partial<Preferences>) {
-    if (!token.trim()) { setError("Enter your API access token to save settings across sessions."); return; }
+    if (!authenticated) { setError("Connect CHARLIEE to save settings."); return; }
     try {
-      const response = await fetch(`${API_BASE}/api/v1/settings`, {
+      const response = await apiFetch("/api/v1/settings", {
         method: "PATCH", headers: authHeaders(), body: JSON.stringify(change),
       });
       const data = await response.json();
@@ -145,9 +154,9 @@ export default function App() {
   }
 
   async function requestNoteApproval() {
-    if (!token.trim()) { setError("Enter your API access token before creating an approval request."); return; }
+    if (!authenticated) { setError("Connect CHARLIEE before creating an approval request."); return; }
     try {
-      const response = await fetch(`${API_BASE}/api/v1/automation/approvals`, {
+      const response = await apiFetch("/api/v1/automation/approvals", {
         method: "POST", headers: authHeaders(),
         body: JSON.stringify({ tool_name: "notes.create", arguments: { title: noteTitle, body: noteBody } }),
       });
@@ -159,7 +168,7 @@ export default function App() {
 
   async function decideApproval(id: number, decision: "approve" | "reject") {
     try {
-      const response = await fetch(`${API_BASE}/api/v1/automation/approvals/${id}/decision`, {
+      const response = await apiFetch(`/api/v1/automation/approvals/${id}/decision`, {
         method: "POST", headers: authHeaders(), body: JSON.stringify({ decision }),
       });
       const data = await response.json();
@@ -170,7 +179,7 @@ export default function App() {
 
   async function executeApproval(id: number) {
     try {
-      const response = await fetch(`${API_BASE}/api/v1/automation/approvals/${id}/execute`, {
+      const response = await apiFetch(`/api/v1/automation/approvals/${id}/execute`, {
         method: "POST", headers: authHeaders(),
       });
       const data = await response.json();
@@ -180,14 +189,14 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (token.trim()) { void loadPreferences(); void loadApprovals(); }
-  }, [token]);
+    if (authenticated) { void loadPreferences(); void loadApprovals(); }
+  }, [authenticated]);
 
   async function loadHistory() {
-    if (!token.trim()) { setError("Enter the CHARLIEE access token to load memory."); return; }
+    if (!authenticated) { setError("Connect CHARLIEE to load memory."); return; }
     setError("");
     try {
-      const response = await fetch(`${API_BASE}/api/v1/memory/conversations`, { headers: authHeaders() });
+      const response = await apiFetch("/api/v1/memory/conversations", { headers: authHeaders() });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || `Request failed (${response.status})`);
       setSavedConversations(data.map((item: SavedConversation) => ({ id: item.id, title: item.title })));
@@ -196,10 +205,10 @@ export default function App() {
   }
 
   async function restoreConversation(id: number) {
-    if (!token.trim()) return;
+    if (!authenticated) return;
     setError("");
     try {
-      const response = await fetch(`${API_BASE}/api/v1/memory/conversations/${id}`, { headers: authHeaders() });
+      const response = await apiFetch(`/api/v1/memory/conversations/${id}`, { headers: authHeaders() });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "Unable to restore conversation.");
       setConversationId(data.id);
@@ -212,12 +221,12 @@ export default function App() {
     event.preventDefault();
     const prompt = message.trim();
     if (!prompt || busy) return;
-    if (!token.trim()) { setError("Enter the CHARLIEE access token from your API service environment settings."); return; }
+    if (!authenticated) { setError("Connect CHARLIEE before sending a message."); return; }
     setError("");
     setMessages((current) => [...current, { role: "user", content: prompt }]);
     setMessage(""); setBusy(true); playUiSound();
     try {
-      const response = await fetch(`${API_BASE}/api/v1/chat`, {
+      const response = await apiFetch("/api/v1/chat", {
         method: "POST", headers: authHeaders(),
         body: JSON.stringify({ message: prompt, provider, conversation_id: conversationId }),
       });
@@ -236,10 +245,10 @@ export default function App() {
   async function planTask() {
     const task = message.trim();
     if (!task || busy) return;
-    if (!token.trim()) { setError("Enter the CHARLIEE access token before planning a task."); return; }
+    if (!authenticated) { setError("Connect CHARLIEE before planning a task."); return; }
     setError(""); setBusy(true);
     try {
-      const response = await fetch(`${API_BASE}/api/v1/agent/plan`, {
+      const response = await apiFetch("/api/v1/agent/plan", {
         method: "POST", headers: authHeaders(), body: JSON.stringify({ task, provider }),
       });
       const data = await response.json();
@@ -344,11 +353,11 @@ export default function App() {
                 <textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Message CHARLIEE or describe a task..." rows={2} maxLength={12000} />
                 <div className="composer-actions"><button type="button" className={listening ? "voice-button listening" : "voice-button"} onClick={startVoiceInput} title="Voice input">{listening ? <MicOff size={17} /> : <Mic size={17} />}</button><button type="button" className="plan-button" onClick={() => void planTask()} disabled={busy || !message.trim()}><Workflow size={14} /> Plan</button><button type="submit" className="send-button" disabled={busy || !message.trim()} aria-label="Send message"><Send size={16} /></button></div>
               </form>
-              <div className="chat-foot"><LockKeyhole size={12} /> Session token stays in page memory. External actions are not enabled.</div>
+              <div className="chat-foot"><LockKeyhole size={12} /> {authenticated ? "Secure browser session active. External actions remain approval-gated." : "Connect securely to enable chat, memory and settings."}</div>
             </div>
 
             <aside className="side-stack">
-              <section className="side-card access-card"><div className="card-heading"><span>SECURE ACCESS</span><LockKeyhole size={14} /></div><label className="token-input"><KeyRound size={14} /><input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="API access token" /></label><small>Used only for authenticated API requests in this tab.</small></section>
+              <section className="side-card access-card"><div className="card-heading"><span>SECURE ACCESS</span><LockKeyhole size={14} /></div>{authenticated ? <><div className="route-row"><span className="route-indicator" /><div><strong>Secure session active</strong><small>HttpOnly browser cookie · 30-day expiry</small></div><span className="route-state">CONNECTED</span></div><button className="card-link" onClick={() => void disconnectSession()}>Sign out <ChevronRight size={14} /></button></> : <><label className="token-input"><KeyRound size={14} /><input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="CHARLIEE access token" onKeyDown={(e) => { if (e.key === "Enter") void connectSession(); }} /></label><button className="plan-button" onClick={() => void connectSession()} disabled={!token.trim() || authBusy}>{authBusy ? "Connecting..." : "Connect securely"}</button><small>Token is exchanged for an HttpOnly session cookie and is not saved in browser storage.</small></>}</section>
               <section className="side-card"><div className="card-heading"><span>INTELLIGENCE ROUTE</span><BrainCircuit size={15} /></div><div className="route-row"><span className="route-indicator" /><div><strong>{provider === "cloud" ? "Cloud model" : "Local model"}</strong><small>{configuredProvider === true ? "Configured on API" : configuredProvider === false ? "Not configured on API" : "Configuration not verified"}</small></div><span className="route-state">{configuredProvider === true ? "READY" : "CHECK"}</span></div><div className="route-foot">Selected route: {provider.toUpperCase()}</div></section>
               {widgets.includes("memory") && <section className="side-card"><div className="card-heading"><span>MEMORY SYSTEM</span><Database size={15} /></div><div className="metric-row"><strong>{savedConversations.length || "—"}</strong><span>Recent sessions loaded</span></div><button className="card-link" onClick={() => void loadHistory()}>Load conversation memory <ChevronRight size={14} /></button></section>}
               {widgets.includes("agents") && <section className="side-card"><div className="card-heading"><span>AGENT FRAMEWORK</span><Workflow size={15} /></div><div className="capability-line"><CheckCircle2 size={14} /><span>Task planning</span><b>AVAILABLE</b></div><div className="capability-line"><Activity size={14} /><span>Tool execution</span><b>APPROVAL-GATED</b></div></section>}
@@ -374,7 +383,7 @@ export default function App() {
                 <div className="approval-actions">{item.status === "pending" ? <><button onClick={() => void decideApproval(item.id, "approve")}>Approve</button><button onClick={() => void decideApproval(item.id, "reject")}>Reject</button></> : <button onClick={() => void executeApproval(item.id)}>Execute approved action</button>}</div>
               </article>)}
             </div>
-            <div className="settings-status"><LockKeyhole size={13} /> {preferencesLoaded ? "Preferences are saved to the backend." : "Enter your API token to load and save persistent preferences."}</div>
+            <div className="settings-status"><LockKeyhole size={13} /> {preferencesLoaded ? "Preferences are saved to the backend." : "Connect to load and save preferences."}</div>
           </section>
 
           <footer className="footer"><span>CHARLIEE · PERSONAL AI OPERATING SYSTEM</span><span>PERMISSION-GATED BY DESIGN <i /> {status?.version ? `API v${status.version}` : "API VERSION UNKNOWN"}</span></footer>
