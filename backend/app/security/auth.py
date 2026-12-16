@@ -1,17 +1,24 @@
 import hmac
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.config import get_settings
 
+SESSION_COOKIE = "charliee_session"
+PUBLIC_AUTH_PATHS = {"/api/v1/auth/session"}
+
 
 class AccessTokenMiddleware(BaseHTTPMiddleware):
-    """Single-user bearer-token gate for protected API routes."""
+    """Single-user auth gate supporting bearer tokens and HttpOnly browser sessions."""
 
     async def dispatch(self, request: Request, call_next):
-        # Browser CORS preflight requests do not carry bearer credentials.
-        if request.method == "OPTIONS" or not request.url.path.startswith("/api/v1/"):
+        path = request.url.path
+        if request.method == "OPTIONS" or not path.startswith("/api/v1/"):
+            return await call_next(request)
+        if path in PUBLIC_AUTH_PATHS and request.method == "POST":
+            return await call_next(request)
+        if path in PUBLIC_AUTH_PATHS and request.method == "DELETE":
             return await call_next(request)
 
         settings = get_settings()
@@ -22,8 +29,11 @@ class AccessTokenMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         supplied = request.headers.get("authorization", "")
-        scheme, _, token = supplied.partition(" ")
-        if scheme.lower() != "bearer" or not token or not hmac.compare_digest(token, expected):
+        scheme, _, bearer = supplied.partition(" ")
+        cookie = request.cookies.get(SESSION_COOKIE, "")
+        valid_bearer = scheme.lower() == "bearer" and bearer and hmac.compare_digest(bearer, expected)
+        valid_cookie = cookie and hmac.compare_digest(cookie, expected)
+        if not (valid_bearer or valid_cookie):
             return _unauthorized()
         return await call_next(request)
 
@@ -33,6 +43,6 @@ def _unauthorized():
 
     return JSONResponse(
         status_code=401,
-        content={"detail": "Valid CHARLIEE access token required."},
+        content={"detail": "Valid CHARLIEE access token or browser session required."},
         headers={"WWW-Authenticate": "Bearer"},
     )
