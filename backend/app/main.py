@@ -8,6 +8,7 @@ from app.api.routes.agent import router as agent_router
 from app.api.routes.automation import router as automation_router
 from app.api.routes.chat import router as chat_router
 from app.api.routes.memory import router as memory_router
+from app.api.routes.jobs import router as jobs_router
 from app.config import get_settings
 from app.database import init_database
 from app.security.auth import AccessTokenMiddleware
@@ -42,6 +43,7 @@ app.include_router(chat_router)
 app.include_router(memory_router)
 app.include_router(agent_router)
 app.include_router(automation_router)
+app.include_router(jobs_router)
 
 
 @app.get("/health", tags=["system"])
