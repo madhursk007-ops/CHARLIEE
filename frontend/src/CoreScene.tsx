@@ -1,9 +1,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 
-type Props = { active?: boolean };
-
-export default function CoreScene({ active = false }: Props) {
+export default function CoreScene() {
   const host = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -103,7 +101,7 @@ export default function CoreScene({ active = false }: Props) {
       if (disposed) return;
       frame = requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
-      coreGroup.rotation.y = t * (active ? 0.24 : 0.12);
+      coreGroup.rotation.y = t * 0.16;
       coreGroup.rotation.x = Math.sin(t * 0.22) * 0.12;
       shell.rotation.y = -t * 0.16;
       inner.rotation.x = t * 0.22;
@@ -134,7 +132,7 @@ export default function CoreScene({ active = false }: Props) {
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [active]);
+  }, []);
 
   return <div className="core-scene" ref={host} role="img" aria-label="Animated three-dimensional CHARLIEE intelligence core" />;
 }
