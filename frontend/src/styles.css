@@ -313,3 +313,23 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 @supports (padding: max(0px)) {
   .app-shell { padding-bottom: max(70px, calc(70px + env(safe-area-inset-bottom))); }
 }
+
+
+/* 3D core stage and refined premium interface finish */
+.core-panel{isolation:isolate;min-height:340px;background:radial-gradient(ellipse at 76% 50%,rgba(34,164,205,.22),transparent 36%),linear-gradient(115deg,#0c1724 0%,#07111e 58%,#0b1020 100%)}
+.core-visual{width:min(42vw,390px);height:100%;right:5%;top:0;transform:none;display:block;perspective:none;z-index:1}
+.core-scene{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 0 34px rgba(63,198,242,.16))}
+.core-scene canvas{display:block;width:100%;height:100%}
+.core-visual .core-label{z-index:2;text-shadow:0 0 14px rgba(80,204,255,.8)}
+.core-visual .label-top{top:15%;right:0}
+.core-visual .label-bottom{bottom:13%;left:2%}
+.core-panel:after{z-index:0}
+.core-copy{z-index:3}
+.core-panel:focus-within{border-color:rgba(117,231,255,.52)}
+.chat-panel,.side-card,.system-strip,.automation-centre{backdrop-filter:blur(18px)}
+.nav-item,.side-card,.telemetry-item,.chat-panel,.system-strip,.automation-centre{transition:border-color .25s ease,background .25s ease,transform .25s ease,box-shadow .25s ease}
+.side-card:hover,.telemetry-item:hover{border-color:rgba(117,231,255,.3);box-shadow:0 14px 42px rgba(0,0,0,.25),0 0 28px rgba(55,177,220,.055)}
+@media(max-width:850px){.core-panel{min-height:300px}.core-visual{width:48%;right:1%;height:100%;top:0;transform:none;opacity:.92}}
+@media(max-width:600px){.core-panel{min-height:260px}.core-visual{width:68%;right:-8%;height:100%;top:0;transform:none;opacity:.78}.core-visual .label-top{right:3%;top:12%}.core-visual .label-bottom{left:0;bottom:10%}}
+@media(max-width:380px){.core-visual{width:70%;right:-12%;opacity:.68}}
+@media(prefers-reduced-motion:reduce){.core-scene{filter:none}}
