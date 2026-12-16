@@ -24,7 +24,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.5.0",
+    version="0.6.0",
     description="Local-first personal AI operating system API",
     lifespan=lifespan,
 )
@@ -65,6 +65,8 @@ async def system_status() -> dict[str, object]:
         "memory": {"conversation_storage": "sqlalchemy", "database": "configured"},
         "agent": {
             "task_planning": "enabled",
+            "job_operations": "database_backed_tracker",
+            "browser_application_assistance": "not_implemented",
             "tool_execution": "restricted_registry",
             "approval_workflow": "enabled",
         },
