@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import CoreScene from "./CoreScene";
 import {
-  Activity, AudioLines, Bot, BrainCircuit, CheckCircle2, ChevronRight, Command,
+  Activity, AudioLines, Bot, BrainCircuit, BriefcaseBusiness, CheckCircle2, ChevronRight, Command,
   Cpu, Database, History, KeyRound, LayoutDashboard, LockKeyhole, Mic, MicOff,
   Monitor, Plus, Radio, Send, Settings2, ShieldCheck, Smartphone, Sparkles,
   Volume2, VolumeX, Workflow, X, Zap
@@ -10,6 +10,7 @@ import {
 type ChatMessage = { role: "user" | "assistant"; content: string };
 type SavedConversation = { id: number; title: string };
 type Approval = { id: number; tool_name: string; arguments: { title?: string; body?: string }; status: string; risk: string; result?: { note_id?: number } | null };
+type Job = { id: number; company: string; title: string; location: string; work_mode: string; stipend_min: number | null; stipend_max: number | null; stipend_currency: string; source_url: string; verification_status: string; application_status: string };
 type Preferences = { theme: string; voice_enabled: boolean; sound_enabled: boolean; wallpaper_enabled: boolean; widgets: string[] };
 type StatusData = {
   version?: string;
@@ -30,7 +31,7 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || "https://charliee-api-6fj5
 const navItems = [
   { label: "Overview", icon: LayoutDashboard }, { label: "Assistant", icon: Bot },
   { label: "Memory", icon: Database }, { label: "Agents", icon: Workflow },
-  { label: "Automation", icon: Zap }, { label: "Devices", icon: Smartphone },
+  { label: "Automation", icon: Zap }, { label: "Jobs", icon: BriefcaseBusiness }, { label: "Devices", icon: Smartphone },
   { label: "Security", icon: ShieldCheck }, { label: "Settings", icon: Settings2 },
 ];
 
@@ -55,6 +56,9 @@ export default function App() {
   const [widgets, setWidgets] = useState(["memory", "agents", "devices"]);
   const [showWidgets, setShowWidgets] = useState(false);
   const [approvals, setApprovals] = useState<Approval[]>([]);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [jobForm, setJobForm] = useState({ company: "", title: "", location: "Pune", work_mode: "onsite", stipend_min: "", source_url: "" });
+  const [jobsBusy, setJobsBusy] = useState(false);
   const [noteTitle, setNoteTitle] = useState("");
   const [noteBody, setNoteBody] = useState("");
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
@@ -128,6 +132,43 @@ export default function App() {
     } catch (err) { setError(err instanceof Error ? err.message : "Could not load approvals."); }
   }
 
+  async function loadJobs() {
+    if (!authenticated) return;
+    try {
+      const response = await apiFetch("/api/v1/jobs", { headers: authHeaders() });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Could not load job tracker.");
+      setJobs(data);
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not load job tracker."); }
+  }
+
+  async function addJob(event: FormEvent) {
+    event.preventDefault();
+    if (!authenticated || jobsBusy) return;
+    setJobsBusy(true); setError("");
+    try {
+      const response = await apiFetch("/api/v1/jobs", { method: "POST", headers: authHeaders(), body: JSON.stringify({
+        ...jobForm, stipend_min: jobForm.stipend_min ? Number(jobForm.stipend_min) : null,
+        stipend_currency: "INR", source_name: "Manually verified source", official_url: jobForm.source_url,
+        verification_status: "unverified", employment_type: "internship",
+      }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : data.detail?.message || "Could not save job.");
+      setJobForm({ company: "", title: "", location: "Pune", work_mode: "onsite", stipend_min: "", source_url: "" });
+      await loadJobs();
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not save job."); }
+    finally { setJobsBusy(false); }
+  }
+
+  async function updateJobStatus(id: number, application_status: string) {
+    try {
+      const response = await apiFetch("/api/v1/jobs/" + id, { method: "PATCH", headers: authHeaders(), body: JSON.stringify({ application_status }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Could not update application status.");
+      setJobs((current) => current.map((job) => job.id === id ? data : job));
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not update job."); }
+  }
+
   async function loadPreferences() {
     if (!authenticated) return;
     try {
@@ -190,7 +231,7 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (authenticated) { void loadPreferences(); void loadApprovals(); }
+    if (authenticated) { void loadPreferences(); void loadApprovals(); void loadJobs(); }
   }, [authenticated]);
 
   async function loadHistory() {
@@ -381,6 +422,27 @@ export default function App() {
               </article>)}
             </div>
             <div className="settings-status"><LockKeyhole size={13} /> {preferencesLoaded ? "Preferences are saved to the backend." : "Connect to load and save preferences."}</div>
+          </section>
+
+
+          <section className="automation-centre">
+            <div className="strip-heading"><div><span className="eyebrow">CAREER WORKSPACE</span><h2>Job operations</h2></div><button className="text-button" onClick={() => void loadJobs()}><History size={13} /> Refresh jobs</button></div>
+            <p className="automation-note">Store verified opportunities, prevent duplicate source URLs, and track each application. CHARLIEE does not auto-submit applications; final submission remains yours.</p>
+            <form className="note-request" onSubmit={addJob}>
+              <input required value={jobForm.company} onChange={(e) => setJobForm((v) => ({ ...v, company: e.target.value }))} placeholder="Company" maxLength={160} />
+              <input required value={jobForm.title} onChange={(e) => setJobForm((v) => ({ ...v, title: e.target.value }))} placeholder="Role title" maxLength={200} />
+              <input required value={jobForm.location} onChange={(e) => setJobForm((v) => ({ ...v, location: e.target.value }))} placeholder="Location" maxLength={160} />
+              <select value={jobForm.work_mode} onChange={(e) => setJobForm((v) => ({ ...v, work_mode: e.target.value }))}><option value="onsite">On-site</option><option value="hybrid">Hybrid</option><option value="remote">Remote</option><option value="unknown">Unknown</option></select>
+              <input type="number" min="0" value={jobForm.stipend_min} onChange={(e) => setJobForm((v) => ({ ...v, stipend_min: e.target.value }))} placeholder="Minimum stipend (INR/month)" />
+              <input required type="url" value={jobForm.source_url} onChange={(e) => setJobForm((v) => ({ ...v, source_url: e.target.value }))} placeholder="Official job/application URL" />
+              <button className="plan-button" type="submit" disabled={jobsBusy || !authenticated}>{jobsBusy ? "Saving..." : "Add opportunity"}</button>
+            </form>
+            <div className="approval-list">
+              {jobs.length === 0 ? <div className="approval-empty">No opportunities tracked yet. Add a verified official posting above.</div> : jobs.map((job) => <article className="approval-item" key={job.id}>
+                <div><strong>{job.title} · {job.company}</strong><p>{job.location} · {job.work_mode.toUpperCase()} · {job.stipend_min == null ? "Stipend not recorded" : job.stipend_currency + " " + job.stipend_min.toLocaleString("en-IN") + " / month"}</p><small>{job.verification_status.toUpperCase()} · <a href={job.source_url} target="_blank" rel="noreferrer">OPEN SOURCE</a></small></div>
+                <div className="approval-actions"><select aria-label={"Application status for " + job.company} value={job.application_status} onChange={(e) => void updateJobStatus(job.id, e.target.value)}><option value="discovered">Discovered</option><option value="shortlisted">Shortlisted</option><option value="preparing">Preparing</option><option value="ready_for_review">Ready for review</option><option value="applied">Applied</option><option value="assessment">Assessment</option><option value="interview">Interview</option><option value="rejected">Rejected</option><option value="offer">Offer</option><option value="withdrawn">Withdrawn</option><option value="closed">Closed</option></select></div>
+              </article>)}
+            </div>
           </section>
 
           <footer className="footer"><span>CHARLIEE · PERSONAL AI OPERATING SYSTEM</span><span>PERMISSION-GATED BY DESIGN <i /> {status?.version ? `API v${status.version}` : "API VERSION UNKNOWN"}</span></footer>
