@@ -48,7 +48,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [status, setStatus] = useState<StatusData | null>(null);
   const [statusState, setStatusState] = useState<"checking" | "online" | "offline" | "locked">("checking");
-  const [activeNav, setActiveNav] = useState("Overview");
+  const [activeNav, setActiveNav] = useState("Assistant");
   const [listening, setListening] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(false);
