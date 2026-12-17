@@ -333,3 +333,71 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 @media(max-width:600px){.core-panel{min-height:260px}.core-visual{width:68%;right:-8%;height:100%;top:0;transform:none;opacity:.78}.core-visual .label-top{right:3%;top:12%}.core-visual .label-bottom{left:0;bottom:10%}}
 @media(max-width:380px){.core-visual{width:70%;right:-12%;opacity:.68}}
 @media(prefers-reduced-motion:reduce){.core-scene{filter:none}}
+
+
+/* Mobile chat-first layout: keep the assistant visible and avoid the dashboard's
+   large hero/telemetry sections on narrow screens. */
+@media (max-width: 600px) {
+  html, body, #root { min-height: 100%; height: auto; }
+  body { overflow-x: hidden; }
+  .app-shell {
+    display: block !important;
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    height: auto;
+    overflow-x: hidden !important;
+    overflow-y: visible !important;
+    padding-bottom: calc(82px + env(safe-area-inset-bottom)) !important;
+  }
+  .main-area { display: block; width: 100%; min-width: 0; }
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    width: 100%;
+    height: 58px;
+  }
+  .content {
+    display: block;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    padding: 14px 12px 20px;
+    position: relative;
+    z-index: 1;
+  }
+  .welcome-row, .core-panel, .system-strip, .automation-centre { display: none !important; }
+  .section-title { display: flex; margin: 4px 2px 12px; }
+  .assistant-layout { display: block; width: 100%; min-width: 0; }
+  .chat-panel {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    padding: 11px;
+    overflow: visible;
+  }
+  .side-stack { display: none !important; }
+  .messages {
+    display: block;
+    min-height: 34vh;
+    max-height: 43vh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .empty-chat { min-height: 30vh; }
+  .composer { width: 100%; }
+  .composer textarea { min-height: 48px; }
+  .sidebar {
+    position: fixed !important;
+    z-index: 40 !important;
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    top: auto;
+    width: auto;
+    height: 58px;
+    min-height: 0;
+    margin: 0;
+  }
+}
