@@ -6,7 +6,7 @@ export default function CoreScene() {
 
   useEffect(() => {
     const root = host.current;
-    if (!root) return;
+    if (!root) return;\n    // The mobile chat-first view does not display the 3D core; skip WebGL setup.\n    if (window.matchMedia("(max-width: 600px)").matches) return;
     let frame = 0;
     let disposed = false;
     const scene = new THREE.Scene();
