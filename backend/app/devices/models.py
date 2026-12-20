@@ -40,3 +40,16 @@ class DeviceEnrollmentCode(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+from sqlalchemy import UniqueConstraint
+
+
+class DeviceRateLimit(Base):
+    __tablename__ = "device_rate_limits"
+    __table_args__ = (UniqueConstraint("bucket_key", "bucket_start", name="uq_device_rate_bucket"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    bucket_key: Mapped[str] = mapped_column(String(80))
+    bucket_start: Mapped[int] = mapped_column(Integer)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
