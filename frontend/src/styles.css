@@ -486,3 +486,47 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   .core-panel { min-height: 205px; height: 205px; }
   .automation-centre { padding: 11px; }
 }
+
+/* OpenUltron-inspired CHARLIEE HUD workspace */
+:root{--hud-line:rgba(108,201,235,.18);--hud-cyan:#78e6ff}
+.app-shell{background:radial-gradient(ellipse at 72% 12%,rgba(17,82,112,.17),transparent 38%),#050b13}
+.sidebar{width:244px;flex-basis:244px;padding:25px 15px 18px;background:rgba(5,13,22,.96);border-right:1px solid var(--hud-line)}
+.brand{padding:0 10px 32px}
+.nav-item{min-height:45px;margin:3px 0;border:1px solid transparent;border-radius:9px;color:#8ca5b8}
+.nav-item.active{background:linear-gradient(90deg,rgba(40,159,201,.19),rgba(22,70,101,.08));border-color:rgba(105,220,255,.2);color:#e3faff;box-shadow:inset 2px 0 #7be9ff,0 0 22px rgba(38,181,228,.08)}
+.nav-item:hover{color:#e7faff;background:rgba(39,117,150,.13)}
+.topbar{position:sticky;top:0;z-index:18;backdrop-filter:blur(20px);background:rgba(5,11,19,.88)}
+.core-panel{border-color:rgba(110,219,255,.3);box-shadow:0 25px 85px rgba(0,0,0,.42),inset 0 0 90px rgba(53,166,213,.07)}
+.core-scene{filter:drop-shadow(0 0 42px rgba(63,198,242,.24))}
+.chat-panel,.side-card,.system-strip,.automation-centre{border-color:var(--hud-line)}
+/* Functional workspace navigation */
+.app-shell.view-overview .assistant-title,.app-shell.view-overview .assistant-view,.app-shell.view-overview .approvals-view,.app-shell.view-overview .devices-view,.app-shell.view-overview .jobs-view{display:none!important}
+.app-shell.view-assistant .overview-hero,.app-shell.view-assistant .overview-core,.app-shell.view-assistant .telemetry-view,.app-shell.view-assistant .approvals-view,.app-shell.view-assistant .devices-view,.app-shell.view-assistant .jobs-view{display:none!important}
+.app-shell.view-memory .overview-hero,.app-shell.view-memory .overview-core,.app-shell.view-memory .telemetry-view,.app-shell.view-memory .approvals-view,.app-shell.view-memory .devices-view,.app-shell.view-memory .jobs-view{display:none!important}
+.app-shell.view-memory .assistant-view .side-stack{display:none!important}
+.app-shell.view-agents .overview-hero,.app-shell.view-agents .overview-core,.app-shell.view-agents .assistant-title,.app-shell.view-agents .assistant-view,.app-shell.view-agents .approvals-view,.app-shell.view-agents .devices-view,.app-shell.view-agents .jobs-view{display:none!important}
+.app-shell.view-automation .overview-hero,.app-shell.view-automation .overview-core,.app-shell.view-automation .assistant-title,.app-shell.view-automation .assistant-view,.app-shell.view-automation .telemetry-view,.app-shell.view-automation .devices-view,.app-shell.view-automation .jobs-view{display:none!important}
+.app-shell.view-devices .overview-hero,.app-shell.view-devices .overview-core,.app-shell.view-devices .assistant-title,.app-shell.view-devices .assistant-view,.app-shell.view-devices .telemetry-view,.app-shell.view-devices .approvals-view,.app-shell.view-devices .jobs-view{display:none!important}
+.app-shell.view-security .overview-hero,.app-shell.view-security .overview-core,.app-shell.view-security .assistant-title,.app-shell.view-security .assistant-view,.app-shell.view-security .telemetry-view,.app-shell.view-security .approvals-view,.app-shell.view-security .jobs-view{display:none!important}
+.app-shell.view-jobs .overview-hero,.app-shell.view-jobs .overview-core,.app-shell.view-jobs .assistant-title,.app-shell.view-jobs .assistant-view,.app-shell.view-jobs .telemetry-view,.app-shell.view-jobs .approvals-view,.app-shell.view-jobs .devices-view{display:none!important}
+.app-shell.view-settings .overview-hero,.app-shell.view-settings .overview-core,.app-shell.view-settings .assistant-title,.app-shell.view-settings .assistant-view,.app-shell.view-settings .telemetry-view,.app-shell.view-settings .devices-view,.app-shell.view-settings .jobs-view{display:none!important}
+.app-shell.view-settings .approvals-view>*:not(.settings-status){display:none!important}
+.app-shell.view-agents .telemetry-view{display:block!important}
+.app-shell.view-security .devices-view{display:block!important}
+@media(max-width:850px){.sidebar{width:74px;flex-basis:74px;padding:18px 8px 14px}}
+@media(max-width:600px){
+ .sidebar{height:66px;padding:5px 7px;border-radius:17px}
+ .sidebar nav{justify-content:flex-start;gap:5px}
+ .sidebar .nav-item{flex:0 0 44px;width:44px;min-width:44px;height:44px}
+ .sidebar .nav-item svg{width:18px;height:18px}
+ .content{padding:18px 13px 28px}
+ .app-shell.view-overview .assistant-title,.app-shell.view-overview .assistant-view,.app-shell.view-overview .approvals-view,.app-shell.view-overview .devices-view,.app-shell.view-overview .jobs-view{display:none!important}
+ .app-shell.view-assistant .overview-hero,.app-shell.view-assistant .overview-core,.app-shell.view-assistant .telemetry-view,.app-shell.view-assistant .approvals-view,.app-shell.view-assistant .devices-view,.app-shell.view-assistant .jobs-view{display:none!important}
+ .app-shell.view-memory .overview-hero,.app-shell.view-memory .overview-core,.app-shell.view-memory .telemetry-view,.app-shell.view-memory .approvals-view,.app-shell.view-memory .devices-view,.app-shell.view-memory .jobs-view{display:none!important}
+ .app-shell.view-agents .overview-hero,.app-shell.view-agents .overview-core,.app-shell.view-agents .assistant-title,.app-shell.view-agents .assistant-view,.app-shell.view-agents .approvals-view,.app-shell.view-agents .devices-view,.app-shell.view-agents .jobs-view{display:none!important}
+ .app-shell.view-automation .overview-hero,.app-shell.view-automation .overview-core,.app-shell.view-automation .assistant-title,.app-shell.view-automation .assistant-view,.app-shell.view-automation .telemetry-view,.app-shell.view-automation .devices-view,.app-shell.view-automation .jobs-view{display:none!important}
+ .app-shell.view-devices .overview-hero,.app-shell.view-devices .overview-core,.app-shell.view-devices .assistant-title,.app-shell.view-devices .assistant-view,.app-shell.view-devices .telemetry-view,.app-shell.view-devices .approvals-view,.app-shell.view-devices .jobs-view{display:none!important}
+ .app-shell.view-security .overview-hero,.app-shell.view-security .overview-core,.app-shell.view-security .assistant-title,.app-shell.view-security .assistant-view,.app-shell.view-security .telemetry-view,.app-shell.view-security .approvals-view,.app-shell.view-security .jobs-view{display:none!important}
+ .app-shell.view-jobs .overview-hero,.app-shell.view-jobs .overview-core,.app-shell.view-jobs .assistant-title,.app-shell.view-jobs .assistant-view,.app-shell.view-jobs .telemetry-view,.app-shell.view-jobs .approvals-view,.app-shell.view-jobs .devices-view{display:none!important}
+ .app-shell.view-settings .overview-hero,.app-shell.view-settings .overview-core,.app-shell.view-settings .assistant-title,.app-shell.view-settings .assistant-view,.app-shell.view-settings .telemetry-view,.app-shell.view-settings .devices-view,.app-shell.view-settings .jobs-view{display:none!important}
+}
