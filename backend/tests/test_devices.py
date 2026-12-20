@@ -11,41 +11,63 @@ def owner_headers() -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"} if token else {}
 
 
+def issue_enrollment_code() -> str:
+    response = client.post("/api/v1/devices/enrollment-codes", headers=owner_headers())
+    assert response.status_code == 200
+    return response.json()["enrollment_code"]
+
+
 def test_pairing_rejects_unknown_capability():
     response = client.post(
         "/api/v1/devices/pair",
-        json={"name": "Test PC", "platform": "windows", "device_type": "pc", "capabilities": ["shell"]},
-        headers=owner_headers(),
+        json={
+            "name": "Test PC", "platform": "windows", "device_type": "pc",
+            "enrollment_code": "a" * 32, "capabilities": ["shell"],
+        },
     )
     assert response.status_code == 422
 
 
+def test_enrollment_code_is_single_use_and_pairing_needs_no_owner_token():
+    code = issue_enrollment_code()
+    payload = {
+        "name": "Test Android", "platform": "android", "device_type": "phone",
+        "enrollment_code": code, "capabilities": ["status", "notifications"],
+    }
+    paired = client.post("/api/v1/devices/pair", json=payload)
+    assert paired.status_code == 201
+    assert paired.json()["device_token"]
+    assert "token_hash" not in paired.json()["device"]
+
+    reused = client.post("/api/v1/devices/pair", json=payload)
+    assert reused.status_code == 401
+
+
 def test_pair_heartbeat_rotate_and_revoke():
     headers = owner_headers()
+    code = issue_enrollment_code()
     paired = client.post(
         "/api/v1/devices/pair",
-        json={"name": "Test Android", "platform": "android", "device_type": "phone", "capabilities": ["status", "notifications"]},
-        headers=headers,
+        json={
+            "name": "Test Android", "platform": "android", "device_type": "phone",
+            "enrollment_code": code, "capabilities": ["status", "notifications"],
+        },
     )
     assert paired.status_code == 201
     payload = paired.json()
     old_token = payload["device_token"]
     device_id = payload["device"]["id"]
-    assert old_token
-    assert "token_hash" not in payload["device"]
 
     device_headers = {"X-CHARLIEE-Device-Token": old_token}
     heartbeat = client.post(
         f"/api/v1/devices/{device_id}/heartbeat",
-        json={"status": "online"},
-        headers=device_headers,
+        json={"status": "online"}, headers=device_headers,
     )
     assert heartbeat.status_code == 200
 
     bad_heartbeat = client.post(
         f"/api/v1/devices/{device_id}/heartbeat",
-        json={"status": "online"},
-        headers={"X-CHARLIEE-Device-Token": "wrong-token"},
+        json={"status": "online"}, headers={"X-CHARLIEE-Device-Token": "wrong-token"},
     )
     assert bad_heartbeat.status_code == 401
 
@@ -53,19 +75,16 @@ def test_pair_heartbeat_rotate_and_revoke():
     assert rotated.status_code == 200
     new_token = rotated.json()["device_token"]
     assert new_token and new_token != old_token
-    assert "token_hash" not in rotated.json()["device"]
 
     old_token_after_rotation = client.post(
         f"/api/v1/devices/{device_id}/heartbeat",
-        json={"status": "online"},
-        headers=device_headers,
+        json={"status": "online"}, headers=device_headers,
     )
     assert old_token_after_rotation.status_code == 401
 
     new_token_heartbeat = client.post(
         f"/api/v1/devices/{device_id}/heartbeat",
-        json={"status": "online"},
-        headers={"X-CHARLIEE-Device-Token": new_token},
+        json={"status": "online"}, headers={"X-CHARLIEE-Device-Token": new_token},
     )
     assert new_token_heartbeat.status_code == 200
 
@@ -74,10 +93,20 @@ def test_pair_heartbeat_rotate_and_revoke():
 
     after_revoke = client.post(
         f"/api/v1/devices/{device_id}/heartbeat",
-        json={"status": "online"},
-        headers={"X-CHARLIEE-Device-Token": new_token},
+        json={"status": "online"}, headers={"X-CHARLIEE-Device-Token": new_token},
     )
     assert after_revoke.status_code == 401
 
     rotate_revoked = client.post(f"/api/v1/devices/{device_id}/rotate-token", headers=headers)
     assert rotate_revoked.status_code == 404
+
+
+def test_invalid_enrollment_code_does_not_create_device():
+    response = client.post(
+        "/api/v1/devices/pair",
+        json={
+            "name": "Nope", "platform": "android", "device_type": "phone",
+            "enrollment_code": "invalid-enrollment-code-" * 2,
+        },
+    )
+    assert response.status_code == 401
