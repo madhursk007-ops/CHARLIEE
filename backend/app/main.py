@@ -32,6 +32,8 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
+    # Exact preview origin only; keep the configured production allowlist intact.
+    allow_origin_regex=r"^https://charliee-ui-preview\\.onrender\\.com$",
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
