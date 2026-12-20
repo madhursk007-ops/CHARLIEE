@@ -9,6 +9,7 @@ from app.api.routes.automation import router as automation_router
 from app.api.routes.chat import router as chat_router
 from app.api.routes.memory import router as memory_router
 from app.api.routes.jobs import router as jobs_router
+from app.api.routes.devices import router as devices_router
 from app.config import get_settings
 from app.database import init_database
 from app.security.auth import AccessTokenMiddleware
@@ -24,7 +25,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.6.0",
+    version="0.7.0",
     description="Local-first personal AI operating system API",
     lifespan=lifespan,
 )
@@ -34,7 +35,7 @@ app.add_middleware(
     allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", "X-CHARLIEE-Device-Token"],
 )
 app.add_middleware(AccessTokenMiddleware)
 
@@ -44,6 +45,7 @@ app.include_router(memory_router)
 app.include_router(agent_router)
 app.include_router(automation_router)
 app.include_router(jobs_router)
+app.include_router(devices_router)
 
 
 @app.get("/health", tags=["system"])
@@ -73,7 +75,7 @@ async def system_status() -> dict[str, object]:
             "tool_execution": "restricted_registry",
             "approval_workflow": "enabled",
         },
-        "devices": {"android": "not_paired", "pc": "not_connected"},
+        "devices": {"pairing_api": "enabled", "paired_devices": "owner_authenticated"},
         "safety": {
             "approval_gate_required_for_external_actions": True,
             "automation_enabled": True,
