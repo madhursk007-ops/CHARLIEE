@@ -53,3 +53,13 @@ class DeviceRateLimit(Base):
     bucket_key: Mapped[str] = mapped_column(String(80))
     bucket_start: Mapped[int] = mapped_column(Integer)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class DeviceRequestNonce(Base):
+    __tablename__ = "device_request_nonces"
+    __table_args__ = (UniqueConstraint("device_id", "nonce", name="uq_device_request_nonce"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    device_id: Mapped[int] = mapped_column(Integer, index=True)
+    nonce: Mapped[str] = mapped_column(String(128))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, index=True)
