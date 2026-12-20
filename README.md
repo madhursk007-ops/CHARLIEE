@@ -11,8 +11,8 @@ This repository contains an evolving assistant foundation. Features are consider
 - Chat, conversation history, basic memory, task planning and approval-gated note actions.
 - Optional OpenRouter cloud fallback adapter. OpenAI remains the primary cloud provider; fallback is disabled by default and requires explicit environment configuration.
 - Job Operations workspace with a database-backed opportunity tracker, duplicate source-URL prevention, verification state, application stages, and fields for tailored resumes and answers.
-- Owner-authenticated device registry: pair, list, heartbeat and revoke devices. Device tokens are returned once and stored as SHA-256 digests.
-- Device pairing is only a registry/heartbeat foundation. No remote desktop, microphone, screen capture, shell or browser-control endpoint is exposed yet.
+- Owner-authenticated device management UI and API: issue one-time enrollment codes, pair/list/rotate/revoke devices, and receive scoped heartbeats. Device tokens are returned once and stored as SHA-256 digests.
+- Device pairing is only a registry/heartbeat foundation. The UI can manage pairing and credentials, but the host agent only sends liveness heartbeats. No remote desktop, microphone, screen capture, shell or browser-control endpoint is exposed.
 - Automated job discovery, persistent cloud database configuration, browser form assistance and scheduled execution are not yet complete. The current Render API has no DATABASE_URL; its default SQLite file on a free web service must not be treated as durable storage across restarts or redeploys.
 
 Job Operations API: GET/POST /api/v1/jobs, PATCH /api/v1/jobs/{id}, and GET /api/v1/jobs/summary. Device API details: docs/DEVICE_PAIRING.md. All API routes remain behind CHARLIEE owner authentication in production.
