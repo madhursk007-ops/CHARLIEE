@@ -1,0 +1,97 @@
+import secrets
+from datetime import datetime, timezone
+from typing import Any
+
+from fastapi import APIRouter, Depends, Header, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import desc, select
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.devices.models import PairedDevice, hash_device_token
+
+router = APIRouter(prefix="/api/v1/devices", tags=["devices"])
+OWNER_ID = "owner"
+ALLOWED_CAPABILITIES = {"status", "notifications", "microphone", "screen_read", "browser_read", "desktop_control"}
+
+
+class PairRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    platform: str = Field(pattern="^(windows|macos|linux|android|ios)$")
+    device_type: str = Field(pattern="^(pc|phone|tablet)$")
+    capabilities: list[str] = Field(default_factory=list, max_length=6)
+
+
+class HeartbeatRequest(BaseModel):
+    status: str = Field(default="online", pattern="^(online|idle)$")
+
+
+def device_out(item: PairedDevice) -> dict[str, Any]:
+    return {
+        "id": item.id, "name": item.name, "platform": item.platform,
+        "device_type": item.device_type, "capabilities": item.capabilities,
+        "status": item.status, "last_seen_at": item.last_seen_at,
+        "created_at": item.created_at, "revoked_at": item.revoked_at,
+    }
+
+
+@router.post("/pair", status_code=201)
+def pair_device(request: PairRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
+    unknown = set(request.capabilities) - ALLOWED_CAPABILITIES
+    if unknown:
+        raise HTTPException(status_code=422, detail=f"Unsupported capabilities: {', '.join(sorted(unknown))}")
+    token = secrets.token_urlsafe(32)
+    item = PairedDevice(
+        owner_id=OWNER_ID, name=request.name.strip(), platform=request.platform,
+        device_type=request.device_type, token_hash=hash_device_token(token),
+        capabilities=list(dict.fromkeys(request.capabilities)), status="paired",
+    )
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    # The raw token is returned once only; only its SHA-256 digest is persisted.
+    return {"device": device_out(item), "device_token": token, "token_warning": "Store this token securely. It cannot be retrieved again."}
+
+
+@router.get("")
+def list_devices(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    items = db.scalars(select(PairedDevice).where(
+        PairedDevice.owner_id == OWNER_ID, PairedDevice.status != "revoked"
+    ).order_by(desc(PairedDevice.created_at))).all()
+    return [device_out(item) for item in items]
+
+
+@router.post("/{device_id}/heartbeat")
+def heartbeat(
+    device_id: int,
+    request: HeartbeatRequest,
+    x_charliee_device_token: str = Header(default="", alias="X-CHARLIEE-Device-Token"),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    if not x_charliee_device_token:
+        raise HTTPException(status_code=401, detail="Device token required.")
+    item = db.scalar(select(PairedDevice).where(
+        PairedDevice.id == device_id,
+        PairedDevice.owner_id == OWNER_ID,
+        PairedDevice.status != "revoked",
+    ))
+    if item is None or not secrets.compare_digest(item.token_hash, hash_device_token(x_charliee_device_token)):
+        raise HTTPException(status_code=401, detail="Invalid device credentials.")
+    item.status = request.status
+    item.last_seen_at = datetime.now(timezone.utc)
+    db.commit()
+    return {"status": "accepted"}
+
+
+@router.delete("/{device_id}")
+def revoke_device(device_id: int, db: Session = Depends(get_db)) -> dict[str, str]:
+    item = db.scalar(select(PairedDevice).where(
+        PairedDevice.id == device_id, PairedDevice.owner_id == OWNER_ID
+    ))
+    if item is None:
+        raise HTTPException(status_code=404, detail="Device not found.")
+    if item.status != "revoked":
+        item.status = "revoked"
+        item.revoked_at = datetime.now(timezone.utc)
+        db.commit()
+    return {"status": "revoked"}
