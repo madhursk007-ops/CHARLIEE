@@ -133,3 +133,29 @@ def test_device_rate_limit_is_shared_across_database_sessions():
         assert not consume_rate_limit(second, key, limit=2, window_seconds=60)
     finally:
         second.close()
+
+
+def test_enrollment_issue_returns_429_when_limited(monkeypatch):
+    from app.api.routes import devices
+
+    monkeypatch.setattr(devices, "consume_rate_limit", lambda *args, **kwargs: False)
+    response = client.post("/api/v1/devices/enrollment-codes", headers=owner_headers())
+    assert response.status_code == 429
+    assert response.headers["Retry-After"] == "3600"
+
+
+def test_pairing_returns_429_when_limited(monkeypatch):
+    from app.api.routes import devices
+
+    monkeypatch.setattr(devices, "consume_rate_limit", lambda *args, **kwargs: False)
+    response = client.post(
+        "/api/v1/devices/pair",
+        json={
+            "name": "Rate Limited Device",
+            "platform": "android",
+            "device_type": "phone",
+            "enrollment_code": "x" * 32,
+        },
+    )
+    assert response.status_code == 429
+    assert response.headers["Retry-After"] == "60"
