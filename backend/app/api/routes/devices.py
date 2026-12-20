@@ -18,6 +18,30 @@ OWNER_ID = "owner"
 ALLOWED_CAPABILITIES = {"status", "notifications", "microphone", "screen_read", "browser_read", "desktop_control"}
 
 
+def consume_rate_limit(db: Session, bucket_key: str, limit: int, window_seconds: int) -> bool:
+    """Atomically increment a shared fixed-window counter in SQLite or PostgreSQL."""
+    if limit < 1 or window_seconds < 1:
+        raise ValueError("Rate-limit values must be positive.")
+
+    bucket_start = int(time.time()) // window_seconds
+    values = {"bucket_key": bucket_key, "bucket_start": bucket_start, "attempts": 1}
+    dialect = db.get_bind().dialect.name
+    if dialect == "sqlite":
+        statement = sqlite_insert(DeviceRateLimit).values(**values)
+    elif dialect == "postgresql":
+        statement = pg_insert(DeviceRateLimit).values(**values)
+    else:
+        raise RuntimeError(f"Unsupported database dialect for persistent rate limiting: {dialect}")
+
+    statement = statement.on_conflict_do_update(
+        index_elements=["bucket_key", "bucket_start"],
+        set_={"attempts": DeviceRateLimit.attempts + 1},
+    ).returning(DeviceRateLimit.attempts)
+    attempts = db.execute(statement).scalar_one()
+    db.commit()
+    return attempts <= limit
+
+
 class PairRequest(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     platform: str = Field(pattern="^(windows|macos|linux|android|ios)$")
