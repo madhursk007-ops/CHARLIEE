@@ -110,3 +110,24 @@ def test_invalid_enrollment_code_does_not_create_device():
         },
     )
     assert response.status_code == 401
+
+
+def test_device_rate_limit_is_shared_across_database_sessions():
+    from uuid import uuid4
+
+    from app.database import SessionLocal
+    from app.api.routes.devices import consume_rate_limit
+
+    key = f"test:{uuid4().hex}"
+    first = SessionLocal()
+    try:
+        assert consume_rate_limit(first, key, limit=2, window_seconds=60)
+    finally:
+        first.close()
+
+    second = SessionLocal()
+    try:
+        assert consume_rate_limit(second, key, limit=2, window_seconds=60)
+        assert not consume_rate_limit(second, key, limit=2, window_seconds=60)
+    finally:
+        second.close()
