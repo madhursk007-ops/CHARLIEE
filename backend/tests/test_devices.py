@@ -34,17 +34,19 @@ def test_pair_heartbeat_and_revoke():
     assert token
     assert "token_hash" not in payload["device"]
 
+    # Heartbeats authenticate with the scoped device token, not the owner's token.
+    device_headers = {"X-CHARLIEE-Device-Token": token}
     heartbeat = client.post(
         f"/api/v1/devices/{device_id}/heartbeat",
         json={"status": "online"},
-        headers={**headers, "X-CHARLIEE-Device-Token": token},
+        headers=device_headers,
     )
     assert heartbeat.status_code == 200
 
     bad_heartbeat = client.post(
         f"/api/v1/devices/{device_id}/heartbeat",
         json={"status": "online"},
-        headers={**headers, "X-CHARLIEE-Device-Token": "wrong-token"},
+        headers={"X-CHARLIEE-Device-Token": "wrong-token"},
     )
     assert bad_heartbeat.status_code == 401
 
@@ -54,6 +56,6 @@ def test_pair_heartbeat_and_revoke():
     after_revoke = client.post(
         f"/api/v1/devices/{device_id}/heartbeat",
         json={"status": "online"},
-        headers={**headers, "X-CHARLIEE-Device-Token": token},
+        headers=device_headers,
     )
     assert after_revoke.status_code == 401
