@@ -35,6 +35,17 @@ def device_out(item: PairedDevice) -> dict[str, Any]:
     }
 
 
+def issue_device_token(item: PairedDevice, db: Session) -> dict[str, Any]:
+    token = secrets.token_urlsafe(32)
+    item.token_hash = hash_device_token(token)
+    db.commit()
+    return {
+        "device": device_out(item),
+        "device_token": token,
+        "token_warning": "Store this token securely. It is shown once; rotation invalidates the previous token immediately.",
+    }
+
+
 @router.post("/pair", status_code=201)
 def pair_device(request: PairRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
     unknown = set(request.capabilities) - ALLOWED_CAPABILITIES
@@ -49,8 +60,10 @@ def pair_device(request: PairRequest, db: Session = Depends(get_db)) -> dict[str
     db.add(item)
     db.commit()
     db.refresh(item)
-    # The raw token is returned once only; only its SHA-256 digest is persisted.
-    return {"device": device_out(item), "device_token": token, "token_warning": "Store this token securely. It cannot be retrieved again."}
+    return {
+        "device": device_out(item), "device_token": token,
+        "token_warning": "Store this token securely. It cannot be retrieved again.",
+    }
 
 
 @router.get("")
@@ -59,6 +72,16 @@ def list_devices(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
         PairedDevice.owner_id == OWNER_ID, PairedDevice.status != "revoked"
     ).order_by(desc(PairedDevice.created_at))).all()
     return [device_out(item) for item in items]
+
+
+@router.post("/{device_id}/rotate-token")
+def rotate_device_token(device_id: int, db: Session = Depends(get_db)) -> dict[str, Any]:
+    item = db.scalar(select(PairedDevice).where(
+        PairedDevice.id == device_id, PairedDevice.owner_id == OWNER_ID
+    ))
+    if item is None or item.status == "revoked":
+        raise HTTPException(status_code=404, detail="Active device not found.")
+    return issue_device_token(item, db)
 
 
 @router.post("/{device_id}/heartbeat")
