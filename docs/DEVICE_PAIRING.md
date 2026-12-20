@@ -21,7 +21,7 @@ Token rotation returns a replacement once and immediately invalidates the previo
 
 ## Device heartbeat
 
-POST /api/v1/devices/{device_id}/heartbeat requires the device token in X-CHARLIEE-Device-Token. The heartbeat currently accepts online or idle status only.
+POST /api/v1/devices/{device_id}/heartbeat requires the device token plus X-CHARLIEE-Timestamp, X-CHARLIEE-Nonce and X-CHARLIEE-Signature. The agent derives an HMAC-SHA256 signing key from the SHA-256 digest of the random device token; the server already stores that digest, so it does not need the raw token. The signature covers the timestamp, nonce, device ID and status. Requests outside a 60-second clock-skew window or with a reused device nonce are rejected. The heartbeat currently accepts online or idle status only.
 
 ## Capability policy
 
@@ -38,9 +38,9 @@ The limiter uses atomic SQLite/PostgreSQL upserts and stores only endpoint bucke
 ## Remaining security work
 
 Before implementing any sensitive capability, add:
-- Short-lived, replay-resistant device request authentication.
+- Device-token automatic expiry and periodic forced rotation policy.
 - Per-device capability grants and revocation checks at every execution boundary.
-- Signed command envelopes, timestamps and nonces.
+- Signed command envelopes for future non-heartbeat actions; heartbeat signatures, timestamps and nonces are implemented.
 - Strict action schemas, approval checks and audit events.
 - Secure secret storage on the device.
 - User-visible emergency disconnect and per-device activity history.
