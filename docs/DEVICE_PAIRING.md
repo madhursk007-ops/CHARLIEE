@@ -39,3 +39,12 @@ Before implementing any sensitive capability, add:
 - User-visible emergency disconnect and per-device activity history.
 
 A paired device must not be considered trusted merely because it has a valid token; tokens can be stolen. Enrollment codes expire after 10 minutes but are not a substitute for rate limiting. The application remains single-owner; multi-user isolation is not implemented.
+
+
+## Persistent enrollment throttling
+
+The API applies database-backed fixed-window limits shared across application instances:
+- Enrollment-code issuance: 5 requests per hour for the single configured owner.
+- Public device pairing: 60 requests per minute globally.
+
+The limiter uses atomic SQLite/PostgreSQL upserts and stores only endpoint bucket counters, not client IP addresses or forwarded headers. The pairing limit is intentionally global because the current device registry is single-owner; it can throttle legitimate pairing attempts during a burst and is not a per-client DDoS defense. Put edge/WAF rate limiting in front of the service for network-level abuse protection. The rate-limit table is created by the existing SQLAlchemy metadata initialization; deployments using managed schema migrations must add this table through their migration process.
