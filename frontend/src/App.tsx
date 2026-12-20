@@ -404,7 +404,7 @@ export default function App() {
   }
 
   return (
-    <main className={`app-shell ${wallpaperEnabled ? "wallpaper-on" : ""}`}>
+    <main className={`app-shell view-${activeNav.toLowerCase()} ${wallpaperEnabled ? "wallpaper-on" : ""}`}>
       <div className="ambient ambient-one" /><div className="ambient ambient-two" />
       <aside className="sidebar">
         <div className="brand"><div className="brand-symbol"><span>C</span><i /></div><div><strong>CHARLIEE</strong><small>PERSONAL AI SYSTEM</small></div></div>
@@ -431,20 +431,20 @@ export default function App() {
         </header>
 
         <div className="content">
-          <section className="welcome-row">
+          <section className="welcome-row overview-hero">
             <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR PERSONAL INTELLIGENCE</div><h1>Command <em>center.</em></h1><p>One interface for intelligence, memory and controlled automation.</p></div>
             <button className="date-chip" onClick={() => { const next = !wallpaperEnabled; setWallpaperEnabled(next); void savePreference({ wallpaper_enabled: next }); }}><Radio size={14} /> WALLPAPER {wallpaperEnabled ? "ON" : "OFF"} <span className="live-dot" /></button>
           </section>
 
-          <section className="core-panel">
+          <section className="core-panel overview-core">
             <div className="core-grid" />
             <div className="core-copy"><span className="core-kicker"><Sparkles size={13} /> CHARLIEE INTELLIGENCE CORE</span><h2>Ready when<br />you are.</h2><p>Ask a question, create a plan, or continue where you left off.</p><div className="core-status"><span className="live-dot" /> CORE STANDBY <span className="status-divider" /> {provider.toUpperCase()} ROUTE</div></div>
             <div className="core-visual"><CoreScene /><div className="core-label label-top">NEURAL LINK <b>{authenticated ? "ACTIVE" : "STANDBY"}</b></div><div className="core-label label-bottom">CORE SYNC <b>LIVE</b></div></div>
             <div className="panel-corner corner-tl" /><div className="panel-corner corner-br" />
           </section>
 
-          <div className="section-title"><div><span className="eyebrow">INTERACTION</span><h2>Talk to your assistant</h2></div><button className="text-button" onClick={startNewConversation}><Plus size={14} /> New session</button></div>
-          <section className="assistant-layout">
+          <div className="section-title assistant-title"><div><span className="eyebrow">INTERACTION</span><h2>Talk to your assistant</h2></div><button className="text-button" onClick={startNewConversation}><Plus size={14} /> New session</button></div>
+          <section className="assistant-layout assistant-view">
             <div className="chat-panel">
               <div className="chat-toolbar">
                 <div className="assistant-identity"><div className="mini-core"><span /></div><div><strong>CHARLIEE</strong><small>{busy ? "PROCESSING REQUEST" : "PERSONAL ASSISTANT"}</small></div></div>
@@ -477,11 +477,11 @@ export default function App() {
             </aside>
           </section>
 
-          <section className="system-strip"><div className="strip-heading"><div><span className="eyebrow">SYSTEM TELEMETRY</span><h2>Live status</h2></div><span className={`connection-pill ${statusState}`}><span className="status-dot" />{statusState.toUpperCase()}</span></div>
+          <section className="system-strip telemetry-view"><div className="strip-heading"><div><span className="eyebrow">SYSTEM TELEMETRY</span><h2>Live status</h2></div><span className={`connection-pill ${statusState}`}><span className="status-dot" />{statusState.toUpperCase()}</span></div>
             <div className="telemetry-grid"><div className="telemetry-item"><Activity size={16} /><span>API SERVICE</span><strong>{statusState === "online" ? "RESPONDING" : statusState === "offline" ? "UNAVAILABLE" : statusState === "locked" ? "AUTH REQUIRED" : "CHECKING"}</strong></div><div className="telemetry-item"><BrainCircuit size={16} /><span>AI PROVIDER</span><strong>{configuredProvider === true ? "CONFIGURED" : configuredProvider === false ? "NOT CONFIGURED" : "UNVERIFIED"}</strong></div><div className="telemetry-item"><Workflow size={16} /><span>TASK PLANNING</span><strong>{status?.agent?.task_planning?.toUpperCase() || "UNKNOWN"}</strong></div><div className="telemetry-item"><ShieldCheck size={16} /><span>EXECUTION LAYER</span><strong>ALLOWLIST + APPROVAL</strong></div></div>
           </section>
 
-          <section className="automation-centre">
+          <section className="automation-centre approvals-view">
             <div className="strip-heading"><div><span className="eyebrow">CONTROLLED ACTIONS</span><h2>Approval centre</h2></div><button className="text-button" onClick={() => void loadApprovals()}><History size={13} /> Refresh queue</button></div>
             <p className="automation-note">CHARLIEE can currently create private notes only. Every write requires approval and a separate execution command. Unknown tools and arbitrary commands are rejected.</p>
             <div className="note-request">
@@ -499,7 +499,7 @@ export default function App() {
           </section>
 
 
-          <section className="automation-centre">
+          <section className="automation-centre devices-view">
             <div className="strip-heading"><div><span className="eyebrow">DEVICE TRUST</span><h2>Paired devices</h2></div><button className="text-button" onClick={() => void loadDevices()}><History size={13} /> Refresh devices</button></div>
             <p className="automation-note">Pairing currently grants heartbeat/status registration only. It does not enable microphone, screen capture, browser access or remote desktop control.</p>
             <div className="note-request">
@@ -522,7 +522,7 @@ export default function App() {
             </div>
           </section>
 
-          <section className="automation-centre">
+          <section className="automation-centre jobs-view">
             <div className="strip-heading"><div><span className="eyebrow">CAREER WORKSPACE</span><h2>Job operations</h2></div><button className="text-button" onClick={() => void loadJobs()}><History size={13} /> Refresh jobs</button></div>
             <p className="automation-note">Store verified opportunities, prevent duplicate source URLs, and track each application. CHARLIEE does not auto-submit applications; final submission remains yours.</p>
             <form className="note-request" onSubmit={addJob}>
