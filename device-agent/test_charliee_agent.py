@@ -25,7 +25,7 @@ class AgentConfigTests(unittest.TestCase):
         import hashlib
         import hmac
 
-        message = b"1700000000\\nfixed-nonce-123456\\n42\\nonline"
+        message = b"1700000000\nfixed-nonce-123456\n42\nonline"
         expected = hmac.new(hashlib.sha256(token.encode()).digest(), message, hashlib.sha256).hexdigest()
         self.assertEqual(headers["X-CHARLIEE-Signature"], expected)
         self.assertEqual(headers["X-CHARLIEE-Timestamp"], "1700000000")
