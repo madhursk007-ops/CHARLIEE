@@ -12,7 +12,7 @@ DEVICE_HEARTBEAT_PATH = re.compile(r"^/api/v1/devices/[1-9][0-9]*/heartbeat$")
 
 
 class AccessTokenMiddleware(BaseHTTPMiddleware):
-    """Single-user auth gate; paired-device heartbeats use their scoped device token."""
+    """Single-user auth gate; device pairing and heartbeats verify scoped secrets in handlers."""
 
     async def dispatch(self, request: Request, call_next):
         path = request.url.path
@@ -20,8 +20,10 @@ class AccessTokenMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
         if path in PUBLIC_AUTH_PATHS and request.method in {"POST", "DELETE"}:
             return await call_next(request)
-        # A paired device must not receive the owner's broad API credential.
-        # The heartbeat handler independently verifies its per-device secret.
+        # Pairing is public only at the middleware layer: its handler requires a
+        # single-use, expiring enrollment code. Heartbeats require device tokens.
+        if request.method == "POST" and path == "/api/v1/devices/pair":
+            return await call_next(request)
         if request.method == "POST" and DEVICE_HEARTBEAT_PATH.fullmatch(path):
             return await call_next(request)
 
