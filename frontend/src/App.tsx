@@ -410,7 +410,7 @@ export default function App() {
         <div className="brand"><div className="brand-symbol"><span>C</span><i /></div><div><strong>CHARLIEE</strong><small>PERSONAL AI SYSTEM</small></div></div>
         <div className="sidebar-label">WORKSPACE</div>
         <nav>{navItems.map(({ label, icon: Icon }) => (
-          <button key={label} className={activeNav === label ? "nav-item active" : "nav-item"} onClick={() => { setActiveNav(label); if (label === "Memory") void loadHistory(); if (label === "Devices") void loadDevices(); }}>
+          <button key={label} className={activeNav === label ? "nav-item active" : "nav-item"} onClick={() => { setActiveNav(label); if (label === "Memory") void loadHistory(); if (label === "Devices") { void loadDevices(); document.getElementById("device-management")?.scrollIntoView({ behavior: "smooth", block: "start" }); } }}>
             <Icon size={17} /><span>{label}</span>{label === "Assistant" && <i className="nav-dot" />}
           </button>
         ))}</nav>
