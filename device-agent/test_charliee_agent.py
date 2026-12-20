@@ -2,7 +2,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from charliee_agent import load_config
+from charliee_agent import create_heartbeat_headers, load_config
 
 
 class AgentConfigTests(unittest.TestCase):
@@ -18,6 +18,18 @@ class AgentConfigTests(unittest.TestCase):
                 load_config(),
                 ("https://api.example.test", 42, "x" * 40, 60),
             )
+
+    def test_heartbeat_headers_are_signed_and_include_freshness_fields(self):
+        token = "device-token-" * 4
+        headers = create_heartbeat_headers(token, 42, timestamp=1700000000, nonce="fixed-nonce-123456")
+        import hashlib
+        import hmac
+
+        message = b"1700000000\\nfixed-nonce-123456\\n42\\nonline"
+        expected = hmac.new(hashlib.sha256(token.encode()).digest(), message, hashlib.sha256).hexdigest()
+        self.assertEqual(headers["X-CHARLIEE-Signature"], expected)
+        self.assertEqual(headers["X-CHARLIEE-Timestamp"], "1700000000")
+        self.assertEqual(headers["X-CHARLIEE-Nonce"], "fixed-nonce-123456")
 
     def test_rejects_plain_http(self):
         env = {
