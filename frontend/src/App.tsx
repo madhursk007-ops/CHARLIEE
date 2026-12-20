@@ -49,7 +49,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [status, setStatus] = useState<StatusData | null>(null);
   const [statusState, setStatusState] = useState<"checking" | "online" | "offline" | "locked">("checking");
-  const [activeNav, setActiveNav] = useState("Assistant");
+  const [activeNav, setActiveNav] = useState("Overview");
   const [listening, setListening] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(false);
@@ -540,6 +540,19 @@ export default function App() {
                 <div className="approval-actions"><select aria-label={"Application status for " + job.company} value={job.application_status} onChange={(e) => void updateJobStatus(job.id, e.target.value)}><option value="discovered">Discovered</option><option value="shortlisted">Shortlisted</option><option value="preparing">Preparing</option><option value="ready_for_review">Ready for review</option><option value="applied">Applied</option><option value="assessment">Assessment</option><option value="interview">Interview</option><option value="rejected">Rejected</option><option value="offer">Offer</option><option value="withdrawn">Withdrawn</option><option value="closed">Closed</option></select></div>
               </article>)}
             </div>
+          </section>
+
+
+          <section className="automation-centre settings-view">
+            <div className="strip-heading"><div><span className="eyebrow">SYSTEM CONFIGURATION</span><h2>Preferences</h2></div></div>
+            <p className="automation-note">Interface preferences are saved to your CHARLIEE account when connected. Provider selection is session-level unless your backend exposes a saved preference.</p>
+            <div className="settings-grid">
+              <article className="settings-card"><div><strong>Spoken replies</strong><small>Read assistant responses aloud when supported.</small></div><button className={voiceEnabled ? "setting-toggle enabled" : "setting-toggle"} onClick={() => { const next = !voiceEnabled; setVoiceEnabled(next); void savePreference({ voice_enabled: next }); }}>{voiceEnabled ? "ON" : "OFF"}</button></article>
+              <article className="settings-card"><div><strong>Interface sounds</strong><small>Enable or mute interface feedback sounds.</small></div><button className={soundEnabled ? "setting-toggle enabled" : "setting-toggle"} onClick={() => { const next = !soundEnabled; setSoundEnabled(next); void savePreference({ sound_enabled: next }); }}>{soundEnabled ? "ON" : "OFF"}</button></article>
+              <article className="settings-card"><div><strong>Animated wallpaper</strong><small>Toggle the ambient background effect.</small></div><button className={wallpaperEnabled ? "setting-toggle enabled" : "setting-toggle"} onClick={() => { const next = !wallpaperEnabled; setWallpaperEnabled(next); void savePreference({ wallpaper_enabled: next }); }}>{wallpaperEnabled ? "ON" : "OFF"}</button></article>
+              <article className="settings-card"><div><strong>AI route</strong><small>Choose the provider route available to this API.</small></div><select value={provider} onChange={(e) => setProvider(e.target.value as "cloud" | "local")}><option value="cloud">Cloud</option><option value="local">Local</option></select></article>
+            </div>
+            <div className="settings-status"><LockKeyhole size={13} /> {authenticated ? (preferencesLoaded ? "Preferences are saved to the backend." : "Connected. Preference state is available.") : "Connect securely to load and save account preferences."}</div>
           </section>
 
           <footer className="footer"><span>CHARLIEE · PERSONAL AI OPERATING SYSTEM</span><span>PERMISSION-GATED BY DESIGN <i /> {status?.version ? `API v${status.version}` : "API VERSION UNKNOWN"}</span></footer>
