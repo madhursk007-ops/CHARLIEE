@@ -1,3 +1,6 @@
+import hashlib
+import hmac
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
 import time
@@ -8,10 +11,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, desc, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.devices.models import DeviceEnrollmentCode, DeviceRateLimit, PairedDevice, hash_device_token
+from app.devices.models import DeviceEnrollmentCode, DeviceRateLimit, DeviceRequestNonce, PairedDevice, hash_device_token
 
 router = APIRouter(prefix="/api/v1/devices", tags=["devices"])
 OWNER_ID = "owner"
@@ -157,10 +161,23 @@ def heartbeat(
     device_id: int,
     request: HeartbeatRequest,
     x_charliee_device_token: str = Header(default="", alias="X-CHARLIEE-Device-Token"),
+    x_charliee_timestamp: str = Header(default="", alias="X-CHARLIEE-Timestamp"),
+    x_charliee_nonce: str = Header(default="", alias="X-CHARLIEE-Nonce"),
+    x_charliee_signature: str = Header(default="", alias="X-CHARLIEE-Signature"),
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
     if not x_charliee_device_token:
         raise HTTPException(status_code=401, detail="Device token required.")
+    try:
+        timestamp = int(x_charliee_timestamp)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=401, detail="A valid signed timestamp is required.")
+    now_epoch = int(time.time())
+    if abs(now_epoch - timestamp) > 60:
+        raise HTTPException(status_code=401, detail="Device request timestamp is outside the allowed window.")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", x_charliee_nonce):
+        raise HTTPException(status_code=401, detail="A valid request nonce is required.")
+
     item = db.scalar(select(PairedDevice).where(
         PairedDevice.id == device_id,
         PairedDevice.owner_id == OWNER_ID,
@@ -168,9 +185,26 @@ def heartbeat(
     ))
     if item is None or not secrets.compare_digest(item.token_hash, hash_device_token(x_charliee_device_token)):
         raise HTTPException(status_code=401, detail="Invalid device credentials.")
+
+    signed_message = f"{timestamp}\n{x_charliee_nonce}\n{device_id}\n{request.status}".encode("utf-8")
+    expected_signature = hmac.new(
+        bytes.fromhex(item.token_hash), signed_message, hashlib.sha256
+    ).hexdigest()
+    if not hmac.compare_digest(expected_signature, x_charliee_signature):
+        raise HTTPException(status_code=401, detail="Invalid device request signature.")
+
+    # A unique device/nonce constraint makes concurrent replay attempts single-winner.
+    db.execute(delete(DeviceRequestNonce).where(
+        DeviceRequestNonce.created_at < datetime.now(timezone.utc) - timedelta(minutes=2)
+    ))
+    db.add(DeviceRequestNonce(device_id=device_id, nonce=x_charliee_nonce))
     item.status = request.status
     item.last_seen_at = datetime.now(timezone.utc)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=401, detail="Replayed device request rejected.") from exc
     return {"status": "accepted"}
 
 
