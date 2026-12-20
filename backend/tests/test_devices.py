@@ -1,4 +1,4 @@
-from fastapi.testclient import TestClient
+import hashlib\nimport hmac\nimport time\n\nfrom fastapi.testclient import TestClient
 
 from app.main import app
 
@@ -9,6 +9,19 @@ def owner_headers() -> dict[str, str]:
     from app.config import get_settings
     token = get_settings().access_token
     return {"Authorization": f"Bearer {token}"} if token else {}
+
+
+def signed_device_headers(token: str, device_id: int, status: str = "online", timestamp: int | None = None, nonce: str = "nonce-for-test-0001") -> dict[str, str]:
+    timestamp = int(time.time()) if timestamp is None else timestamp
+    message = f"{timestamp}\\n{nonce}\\n{device_id}\\n{status}".encode("utf-8")
+    key = hashlib.sha256(token.encode("utf-8")).digest()
+    signature = hmac.new(key, message, hashlib.sha256).hexdigest()
+    return {
+        "X-CHARLIEE-Device-Token": token,
+        "X-CHARLIEE-Timestamp": str(timestamp),
+        "X-CHARLIEE-Nonce": nonce,
+        "X-CHARLIEE-Signature": signature,
+    }
 
 
 def issue_enrollment_code() -> str:
@@ -58,7 +71,7 @@ def test_pair_heartbeat_rotate_and_revoke():
     old_token = payload["device_token"]
     device_id = payload["device"]["id"]
 
-    device_headers = {"X-CHARLIEE-Device-Token": old_token}
+    device_headers = signed_device_headers(old_token, device_id, nonce="old-token-heartbeat-0001")
     heartbeat = client.post(
         f"/api/v1/devices/{device_id}/heartbeat",
         json={"status": "online"}, headers=device_headers,
@@ -67,7 +80,7 @@ def test_pair_heartbeat_rotate_and_revoke():
 
     bad_heartbeat = client.post(
         f"/api/v1/devices/{device_id}/heartbeat",
-        json={"status": "online"}, headers={"X-CHARLIEE-Device-Token": "wrong-token"},
+        json={"status": "online"}, headers=signed_device_headers("wrong-token", device_id, nonce="wrong-token-heartbeat-001"),
     )
     assert bad_heartbeat.status_code == 401
 
@@ -84,7 +97,7 @@ def test_pair_heartbeat_rotate_and_revoke():
 
     new_token_heartbeat = client.post(
         f"/api/v1/devices/{device_id}/heartbeat",
-        json={"status": "online"}, headers={"X-CHARLIEE-Device-Token": new_token},
+        json={"status": "online"}, headers=signed_device_headers(new_token, device_id, nonce="new-token-heartbeat-0001"),
     )
     assert new_token_heartbeat.status_code == 200
 
@@ -93,7 +106,7 @@ def test_pair_heartbeat_rotate_and_revoke():
 
     after_revoke = client.post(
         f"/api/v1/devices/{device_id}/heartbeat",
-        json={"status": "online"}, headers={"X-CHARLIEE-Device-Token": new_token},
+        json={"status": "online"}, headers=signed_device_headers(new_token, device_id, nonce="revoked-token-heartbeat-0001"),
     )
     assert after_revoke.status_code == 401
 
@@ -159,3 +172,27 @@ def test_pairing_returns_429_when_limited(monkeypatch):
     )
     assert response.status_code == 429
     assert response.headers["Retry-After"] == "60"
+
+
+
+def test_heartbeat_rejects_replayed_nonce_and_stale_timestamp():
+    code = issue_enrollment_code()
+    paired = client.post("/api/v1/devices/pair", json={
+        "name": "Replay Test Device", "platform": "android", "device_type": "phone",
+        "enrollment_code": code, "capabilities": ["status"],
+    })
+    assert paired.status_code == 201
+    device_id = paired.json()["device"]["id"]
+    token = paired.json()["device_token"]
+    headers = signed_device_headers(token, device_id, nonce="replay-protection-test-01")
+    first = client.post(f"/api/v1/devices/{device_id}/heartbeat", json={"status": "online"}, headers=headers)
+    replay = client.post(f"/api/v1/devices/{device_id}/heartbeat", json={"status": "online"}, headers=headers)
+    assert first.status_code == 200
+    assert replay.status_code == 401
+
+    stale_headers = signed_device_headers(
+        token, device_id, timestamp=int(time.time()) - 120,
+        nonce="stale-timestamp-test-0001",
+    )
+    stale = client.post(f"/api/v1/devices/{device_id}/heartbeat", json={"status": "online"}, headers=stale_headers)
+    assert stale.status_code == 401
