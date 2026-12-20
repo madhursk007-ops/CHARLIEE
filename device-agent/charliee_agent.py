@@ -46,7 +46,7 @@ def create_heartbeat_headers(
     timestamp = int(time.time()) if timestamp is None else timestamp
     nonce = secrets.token_urlsafe(18) if nonce is None else nonce
     token_digest = hashlib.sha256(token.encode("utf-8")).digest()
-    message = f"{timestamp}\\n{nonce}\\n{device_id}\\n{status}".encode("utf-8")
+    message = f"{timestamp}\n{nonce}\n{device_id}\n{status}".encode("utf-8")
     signature = hmac.new(token_digest, message, hashlib.sha256).hexdigest()
     return {
         "X-CHARLIEE-Device-Token": token,
