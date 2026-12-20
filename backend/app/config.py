@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     ollama_model: str = ""
     openai_api_key: str = ""
     openai_model: str = "gpt-4.1-mini"
+    openrouter_api_key: str = ""
+    openrouter_model: str = ""
+    cloud_fallback_enabled: bool = False
     app_secret_key: str = "development-only-change-me"
     access_token: str = ""
 

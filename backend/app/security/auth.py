@@ -1,4 +1,5 @@
 import hmac
+import re
 
 from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -7,18 +8,23 @@ from app.config import get_settings
 
 SESSION_COOKIE = "charliee_session"
 PUBLIC_AUTH_PATHS = {"/api/v1/auth/session"}
+DEVICE_HEARTBEAT_PATH = re.compile(r"^/api/v1/devices/[1-9][0-9]*/heartbeat$")
 
 
 class AccessTokenMiddleware(BaseHTTPMiddleware):
-    """Single-user auth gate supporting bearer tokens and HttpOnly browser sessions."""
+    """Single-user auth gate; device pairing and heartbeats verify scoped secrets in handlers."""
 
     async def dispatch(self, request: Request, call_next):
         path = request.url.path
         if request.method == "OPTIONS" or not path.startswith("/api/v1/"):
             return await call_next(request)
-        if path in PUBLIC_AUTH_PATHS and request.method == "POST":
+        if path in PUBLIC_AUTH_PATHS and request.method in {"POST", "DELETE"}:
             return await call_next(request)
-        if path in PUBLIC_AUTH_PATHS and request.method == "DELETE":
+        # Pairing is public only at the middleware layer: its handler requires a
+        # single-use, expiring enrollment code. Heartbeats require device tokens.
+        if request.method == "POST" and path == "/api/v1/devices/pair":
+            return await call_next(request)
+        if request.method == "POST" and DEVICE_HEARTBEAT_PATH.fullmatch(path):
             return await call_next(request)
 
         settings = get_settings()

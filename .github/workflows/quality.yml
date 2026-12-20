@@ -34,3 +34,14 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         run: npm run build
+
+  device-agent:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Test heartbeat-only device agent
+        working-directory: device-agent
+        run: python -m unittest -v

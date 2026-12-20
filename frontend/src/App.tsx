@@ -12,6 +12,7 @@ type SavedConversation = { id: number; title: string };
 type Approval = { id: number; tool_name: string; arguments: { title?: string; body?: string }; status: string; risk: string; result?: { note_id?: number } | null };
 type Job = { id: number; company: string; title: string; location: string; work_mode: string; stipend_min: number | null; stipend_max: number | null; stipend_currency: string; source_url: string; verification_status: string; application_status: string };
 type Preferences = { theme: string; voice_enabled: boolean; sound_enabled: boolean; wallpaper_enabled: boolean; widgets: string[] };
+type PairedDevice = { id: number; name: string; platform: string; device_type: string; capabilities: string[]; status: string; last_seen_at: string | null; created_at: string; revoked_at: string | null };
 type StatusData = {
   version?: string;
   ai_providers?: { local_configured?: boolean; cloud_configured?: boolean; cloud_model?: string | null };
@@ -48,7 +49,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [status, setStatus] = useState<StatusData | null>(null);
   const [statusState, setStatusState] = useState<"checking" | "online" | "offline" | "locked">("checking");
-  const [activeNav, setActiveNav] = useState("Assistant");
+  const [activeNav, setActiveNav] = useState("Overview");
   const [listening, setListening] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(false);
@@ -59,6 +60,14 @@ export default function App() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [jobForm, setJobForm] = useState({ company: "", title: "", location: "Pune", work_mode: "onsite", stipend_min: "", source_url: "" });
   const [jobsBusy, setJobsBusy] = useState(false);
+  const [devices, setDevices] = useState<PairedDevice[]>([]);
+  const [deviceName, setDeviceName] = useState("");
+  const [devicePlatform, setDevicePlatform] = useState("android");
+  const [deviceType, setDeviceType] = useState("phone");
+  const [enrollmentCode, setEnrollmentCode] = useState("");
+  const [issuedEnrollmentCode, setIssuedEnrollmentCode] = useState("");
+  const [issuedDeviceToken, setIssuedDeviceToken] = useState("");
+  const [devicesBusy, setDevicesBusy] = useState(false);
   const [noteTitle, setNoteTitle] = useState("");
   const [noteBody, setNoteBody] = useState("");
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
@@ -169,6 +178,71 @@ export default function App() {
     } catch (err) { setError(err instanceof Error ? err.message : "Could not update job."); }
   }
 
+  async function loadDevices() {
+    if (!authenticated) return;
+    try {
+      const response = await apiFetch("/api/v1/devices", { headers: authHeaders() });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Could not load paired devices.");
+      setDevices(data);
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not load paired devices."); }
+  }
+
+  async function issueEnrollmentCode() {
+    if (!authenticated || devicesBusy) return;
+    setDevicesBusy(true); setError(""); setIssuedEnrollmentCode(""); setIssuedDeviceToken("");
+    try {
+      const response = await apiFetch("/api/v1/devices/enrollment-codes", { method: "POST", headers: authHeaders() });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Could not issue an enrollment code.");
+      setIssuedEnrollmentCode(data.enrollment_code);
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not issue enrollment code."); }
+    finally { setDevicesBusy(false); }
+  }
+
+  async function pairDevice(event: FormEvent) {
+    event.preventDefault();
+    if (devicesBusy || !deviceName.trim() || !enrollmentCode.trim()) return;
+    setDevicesBusy(true); setError(""); setIssuedDeviceToken("");
+    try {
+      const response = await apiFetch("/api/v1/devices/pair", {
+        method: "POST", headers: authHeaders(),
+        body: JSON.stringify({ name: deviceName.trim(), platform: devicePlatform, device_type: deviceType, enrollment_code: enrollmentCode.trim(), capabilities: ["status"] }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Device pairing failed.");
+      setIssuedDeviceToken(data.device_token);
+      setEnrollmentCode(""); setDeviceName("");
+      await loadDevices();
+    } catch (err) { setError(err instanceof Error ? err.message : "Device pairing failed."); }
+    finally { setDevicesBusy(false); }
+  }
+
+  async function rotateDeviceToken(id: number) {
+    if (!authenticated || devicesBusy) return;
+    setDevicesBusy(true); setError(""); setIssuedDeviceToken("");
+    try {
+      const response = await apiFetch(`/api/v1/devices/${id}/rotate-token`, { method: "POST", headers: authHeaders() });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Token rotation failed.");
+      setIssuedDeviceToken(data.device_token);
+      await loadDevices();
+    } catch (err) { setError(err instanceof Error ? err.message : "Token rotation failed."); }
+    finally { setDevicesBusy(false); }
+  }
+
+  async function revokeDevice(id: number) {
+    if (!authenticated || devicesBusy || !window.confirm("Revoke this device? Its current token will stop working immediately.")) return;
+    setDevicesBusy(true); setError("");
+    try {
+      const response = await apiFetch(`/api/v1/devices/${id}`, { method: "DELETE", headers: authHeaders() });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Device revocation failed.");
+      await loadDevices();
+    } catch (err) { setError(err instanceof Error ? err.message : "Device revocation failed."); }
+    finally { setDevicesBusy(false); }
+  }
+
   async function loadPreferences() {
     if (!authenticated) return;
     try {
@@ -231,7 +305,7 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (authenticated) { void loadPreferences(); void loadApprovals(); void loadJobs(); }
+    if (authenticated) { void loadPreferences(); void loadApprovals(); void loadJobs(); void loadDevices(); }
   }, [authenticated]);
 
   async function loadHistory() {
@@ -330,13 +404,13 @@ export default function App() {
   }
 
   return (
-    <main className={`app-shell ${wallpaperEnabled ? "wallpaper-on" : ""}`}>
+    <main className={`app-shell view-${activeNav.toLowerCase()} ${wallpaperEnabled ? "wallpaper-on" : ""}`}>
       <div className="ambient ambient-one" /><div className="ambient ambient-two" />
       <aside className="sidebar">
         <div className="brand"><div className="brand-symbol"><span>C</span><i /></div><div><strong>CHARLIEE</strong><small>PERSONAL AI SYSTEM</small></div></div>
         <div className="sidebar-label">WORKSPACE</div>
         <nav>{navItems.map(({ label, icon: Icon }) => (
-          <button key={label} className={activeNav === label ? "nav-item active" : "nav-item"} onClick={() => { setActiveNav(label); if (label === "Memory") void loadHistory(); }}>
+          <button key={label} className={activeNav === label ? "nav-item active" : "nav-item"} onClick={() => { setActiveNav(label); if (label === "Memory") void loadHistory(); if (label === "Devices") { void loadDevices(); document.getElementById("device-management")?.scrollIntoView({ behavior: "smooth", block: "start" }); } }}>
             <Icon size={17} /><span>{label}</span>{label === "Assistant" && <i className="nav-dot" />}
           </button>
         ))}</nav>
@@ -357,20 +431,20 @@ export default function App() {
         </header>
 
         <div className="content">
-          <section className="welcome-row">
+          <section className="welcome-row overview-hero">
             <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR PERSONAL INTELLIGENCE</div><h1>Command <em>center.</em></h1><p>One interface for intelligence, memory and controlled automation.</p></div>
             <button className="date-chip" onClick={() => { const next = !wallpaperEnabled; setWallpaperEnabled(next); void savePreference({ wallpaper_enabled: next }); }}><Radio size={14} /> WALLPAPER {wallpaperEnabled ? "ON" : "OFF"} <span className="live-dot" /></button>
           </section>
 
-          <section className="core-panel">
+          <section className="core-panel overview-core">
             <div className="core-grid" />
             <div className="core-copy"><span className="core-kicker"><Sparkles size={13} /> CHARLIEE INTELLIGENCE CORE</span><h2>Ready when<br />you are.</h2><p>Ask a question, create a plan, or continue where you left off.</p><div className="core-status"><span className="live-dot" /> CORE STANDBY <span className="status-divider" /> {provider.toUpperCase()} ROUTE</div></div>
             <div className="core-visual"><CoreScene /><div className="core-label label-top">NEURAL LINK <b>{authenticated ? "ACTIVE" : "STANDBY"}</b></div><div className="core-label label-bottom">CORE SYNC <b>LIVE</b></div></div>
             <div className="panel-corner corner-tl" /><div className="panel-corner corner-br" />
           </section>
 
-          <div className="section-title"><div><span className="eyebrow">INTERACTION</span><h2>Talk to your assistant</h2></div><button className="text-button" onClick={startNewConversation}><Plus size={14} /> New session</button></div>
-          <section className="assistant-layout">
+          <div className="section-title assistant-title"><div><span className="eyebrow">INTERACTION</span><h2>Talk to your assistant</h2></div><button className="text-button" onClick={startNewConversation}><Plus size={14} /> New session</button></div>
+          <section className="assistant-layout assistant-view">
             <div className="chat-panel">
               <div className="chat-toolbar">
                 <div className="assistant-identity"><div className="mini-core"><span /></div><div><strong>CHARLIEE</strong><small>{busy ? "PROCESSING REQUEST" : "PERSONAL ASSISTANT"}</small></div></div>
@@ -403,11 +477,11 @@ export default function App() {
             </aside>
           </section>
 
-          <section className="system-strip"><div className="strip-heading"><div><span className="eyebrow">SYSTEM TELEMETRY</span><h2>Live status</h2></div><span className={`connection-pill ${statusState}`}><span className="status-dot" />{statusState.toUpperCase()}</span></div>
+          <section className="system-strip telemetry-view"><div className="strip-heading"><div><span className="eyebrow">SYSTEM TELEMETRY</span><h2>Live status</h2></div><span className={`connection-pill ${statusState}`}><span className="status-dot" />{statusState.toUpperCase()}</span></div>
             <div className="telemetry-grid"><div className="telemetry-item"><Activity size={16} /><span>API SERVICE</span><strong>{statusState === "online" ? "RESPONDING" : statusState === "offline" ? "UNAVAILABLE" : statusState === "locked" ? "AUTH REQUIRED" : "CHECKING"}</strong></div><div className="telemetry-item"><BrainCircuit size={16} /><span>AI PROVIDER</span><strong>{configuredProvider === true ? "CONFIGURED" : configuredProvider === false ? "NOT CONFIGURED" : "UNVERIFIED"}</strong></div><div className="telemetry-item"><Workflow size={16} /><span>TASK PLANNING</span><strong>{status?.agent?.task_planning?.toUpperCase() || "UNKNOWN"}</strong></div><div className="telemetry-item"><ShieldCheck size={16} /><span>EXECUTION LAYER</span><strong>ALLOWLIST + APPROVAL</strong></div></div>
           </section>
 
-          <section className="automation-centre">
+          <section className="automation-centre approvals-view">
             <div className="strip-heading"><div><span className="eyebrow">CONTROLLED ACTIONS</span><h2>Approval centre</h2></div><button className="text-button" onClick={() => void loadApprovals()}><History size={13} /> Refresh queue</button></div>
             <p className="automation-note">CHARLIEE can currently create private notes only. Every write requires approval and a separate execution command. Unknown tools and arbitrary commands are rejected.</p>
             <div className="note-request">
@@ -425,7 +499,30 @@ export default function App() {
           </section>
 
 
-          <section className="automation-centre">
+          <section className="automation-centre devices-view">
+            <div className="strip-heading"><div><span className="eyebrow">DEVICE TRUST</span><h2>Paired devices</h2></div><button className="text-button" onClick={() => void loadDevices()}><History size={13} /> Refresh devices</button></div>
+            <p className="automation-note">Pairing currently grants heartbeat/status registration only. It does not enable microphone, screen capture, browser access or remote desktop control.</p>
+            <div className="note-request">
+              <button className="plan-button" onClick={() => void issueEnrollmentCode()} disabled={!authenticated || devicesBusy}>{devicesBusy ? "Working..." : "Generate 10-minute pairing code"}</button>
+              {issuedEnrollmentCode && <div className="device-secret"><strong>One-time enrollment code</strong><code>{issuedEnrollmentCode}</code><button type="button" onClick={() => void navigator.clipboard?.writeText(issuedEnrollmentCode)}>Copy code</button><small>Share only with the device being paired. It expires in 10 minutes and can be used once.</small></div>}
+              <form onSubmit={pairDevice}>
+                <input required value={deviceName} onChange={(e) => setDeviceName(e.target.value)} placeholder="Device name (e.g. Madhur Android)" maxLength={80} />
+                <select value={devicePlatform} onChange={(e) => setDevicePlatform(e.target.value)}><option value="android">Android</option><option value="ios">iOS</option><option value="windows">Windows</option><option value="macos">macOS</option><option value="linux">Linux</option></select>
+                <select value={deviceType} onChange={(e) => setDeviceType(e.target.value)}><option value="phone">Phone</option><option value="tablet">Tablet</option><option value="pc">PC</option></select>
+                <input required value={enrollmentCode} onChange={(e) => setEnrollmentCode(e.target.value)} placeholder="Paste one-time enrollment code" maxLength={100} />
+                <button className="plan-button" type="submit" disabled={!authenticated || devicesBusy || !deviceName.trim() || !enrollmentCode.trim()}>Pair device</button>
+              </form>
+              {issuedDeviceToken && <div className="device-secret"><strong>Device token — shown once</strong><code>{issuedDeviceToken}</code><button type="button" onClick={() => void navigator.clipboard?.writeText(issuedDeviceToken)}>Copy token</button><small>Store in the device's protected credential store. Rotating the token invalidates the previous one.</small></div>}
+            </div>
+            <div className="approval-list">
+              {devices.length === 0 ? <div className="approval-empty">No paired devices found.</div> : devices.map((device) => <article className="approval-item" key={device.id}>
+                <div><strong>{device.name}</strong><p>{device.platform.toUpperCase()} · {device.device_type.toUpperCase()} · {device.capabilities.join(", ") || "No capabilities"}</p><small>DEVICE #{device.id} · {device.status.toUpperCase()} · {device.last_seen_at ? "LAST SEEN " + new Date(device.last_seen_at).toLocaleString() : "NEVER SEEN"}</small></div>
+                <div className="approval-actions"><button disabled={devicesBusy} onClick={() => void rotateDeviceToken(device.id)}>Rotate token</button><button disabled={devicesBusy} onClick={() => void revokeDevice(device.id)}>Revoke</button></div>
+              </article>)}
+            </div>
+          </section>
+
+          <section className="automation-centre jobs-view">
             <div className="strip-heading"><div><span className="eyebrow">CAREER WORKSPACE</span><h2>Job operations</h2></div><button className="text-button" onClick={() => void loadJobs()}><History size={13} /> Refresh jobs</button></div>
             <p className="automation-note">Store verified opportunities, prevent duplicate source URLs, and track each application. CHARLIEE does not auto-submit applications; final submission remains yours.</p>
             <form className="note-request" onSubmit={addJob}>
@@ -443,6 +540,19 @@ export default function App() {
                 <div className="approval-actions"><select aria-label={"Application status for " + job.company} value={job.application_status} onChange={(e) => void updateJobStatus(job.id, e.target.value)}><option value="discovered">Discovered</option><option value="shortlisted">Shortlisted</option><option value="preparing">Preparing</option><option value="ready_for_review">Ready for review</option><option value="applied">Applied</option><option value="assessment">Assessment</option><option value="interview">Interview</option><option value="rejected">Rejected</option><option value="offer">Offer</option><option value="withdrawn">Withdrawn</option><option value="closed">Closed</option></select></div>
               </article>)}
             </div>
+          </section>
+
+
+          <section className="automation-centre settings-view">
+            <div className="strip-heading"><div><span className="eyebrow">SYSTEM CONFIGURATION</span><h2>Preferences</h2></div></div>
+            <p className="automation-note">Interface preferences are saved to your CHARLIEE account when connected. Provider selection is session-level unless your backend exposes a saved preference.</p>
+            <div className="settings-grid">
+              <article className="settings-card"><div><strong>Spoken replies</strong><small>Read assistant responses aloud when supported.</small></div><button className={voiceEnabled ? "setting-toggle enabled" : "setting-toggle"} onClick={() => { const next = !voiceEnabled; setVoiceEnabled(next); void savePreference({ voice_enabled: next }); }}>{voiceEnabled ? "ON" : "OFF"}</button></article>
+              <article className="settings-card"><div><strong>Interface sounds</strong><small>Enable or mute interface feedback sounds.</small></div><button className={soundEnabled ? "setting-toggle enabled" : "setting-toggle"} onClick={() => { const next = !soundEnabled; setSoundEnabled(next); void savePreference({ sound_enabled: next }); }}>{soundEnabled ? "ON" : "OFF"}</button></article>
+              <article className="settings-card"><div><strong>Animated wallpaper</strong><small>Toggle the ambient background effect.</small></div><button className={wallpaperEnabled ? "setting-toggle enabled" : "setting-toggle"} onClick={() => { const next = !wallpaperEnabled; setWallpaperEnabled(next); void savePreference({ wallpaper_enabled: next }); }}>{wallpaperEnabled ? "ON" : "OFF"}</button></article>
+              <article className="settings-card"><div><strong>AI route</strong><small>Choose the provider route available to this API.</small></div><select value={provider} onChange={(e) => setProvider(e.target.value as "cloud" | "local")}><option value="cloud">Cloud</option><option value="local">Local</option></select></article>
+            </div>
+            <div className="settings-status"><LockKeyhole size={13} /> {authenticated ? (preferencesLoaded ? "Preferences are saved to the backend." : "Connected. Preference state is available.") : "Connect securely to load and save account preferences."}</div>
           </section>
 
           <footer className="footer"><span>CHARLIEE · PERSONAL AI OPERATING SYSTEM</span><span>PERMISSION-GATED BY DESIGN <i /> {status?.version ? `API v${status.version}` : "API VERSION UNKNOWN"}</span></footer>
