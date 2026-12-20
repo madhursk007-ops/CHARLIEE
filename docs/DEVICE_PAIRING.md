@@ -27,20 +27,6 @@ POST /api/v1/devices/{device_id}/heartbeat requires the device token in X-CHARLI
 
 The API recognizes these capability labels for future staged implementation: status, notifications, microphone, screen_read, browser_read and desktop_control. Registration does not grant executable access. No shell, arbitrary filesystem, browser action or remote-control endpoint is exposed.
 
-## Remaining security work
-
-Before implementing any sensitive capability, add:
-- Persistent rate limits for enrollment-code issuance and pairing attempts.
-- Short-lived, replay-resistant device request authentication.
-- Per-device capability grants and revocation checks at every execution boundary.
-- Signed command envelopes, timestamps and nonces.
-- Strict action schemas, approval checks and audit events.
-- Secure transport (HTTPS/WSS) and secret storage on the device.
-- User-visible emergency disconnect and per-device activity history.
-
-A paired device must not be considered trusted merely because it has a valid token; tokens can be stolen. Enrollment codes expire after 10 minutes but are not a substitute for rate limiting. The application remains single-owner; multi-user isolation is not implemented.
-
-
 ## Persistent enrollment throttling
 
 The API applies database-backed fixed-window limits shared across application instances:
@@ -48,3 +34,16 @@ The API applies database-backed fixed-window limits shared across application in
 - Public device pairing: 60 requests per minute globally.
 
 The limiter uses atomic SQLite/PostgreSQL upserts and stores only endpoint bucket counters, not client IP addresses or forwarded headers. The pairing limit is intentionally global because the current device registry is single-owner; it can throttle legitimate pairing attempts during a burst and is not a per-client DDoS defense. Put edge/WAF rate limiting in front of the service for network-level abuse protection. The rate-limit table is created by the existing SQLAlchemy metadata initialization; deployments using managed schema migrations must add this table through their migration process.
+
+## Remaining security work
+
+Before implementing any sensitive capability, add:
+- Short-lived, replay-resistant device request authentication.
+- Per-device capability grants and revocation checks at every execution boundary.
+- Signed command envelopes, timestamps and nonces.
+- Strict action schemas, approval checks and audit events.
+- Secure secret storage on the device.
+- User-visible emergency disconnect and per-device activity history.
+- Managed database migrations and tested backup/recovery procedures.
+
+A paired device must not be considered trusted merely because it has a valid token; tokens can be stolen. Enrollment codes expire after 10 minutes. Device tokens currently do not expire automatically and must be rotated or revoked by the owner. The application remains single-owner; multi-user isolation is not implemented.
