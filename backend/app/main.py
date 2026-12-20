@@ -61,6 +61,9 @@ async def system_status() -> dict[str, object]:
             "local_configured": bool(settings.ollama_model),
             "cloud_configured": bool(settings.openai_api_key),
             "cloud_model": settings.openai_model if settings.openai_api_key else None,
+            "fallback_enabled": settings.cloud_fallback_enabled,
+            "fallback_configured": bool(settings.openrouter_api_key and settings.openrouter_model),
+            "fallback_provider": "openrouter" if settings.openrouter_api_key and settings.openrouter_model else None,
         },
         "memory": {"conversation_storage": "sqlalchemy", "database": "configured"},
         "agent": {
