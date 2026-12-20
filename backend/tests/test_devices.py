@@ -115,9 +115,11 @@ def test_invalid_enrollment_code_does_not_create_device():
 def test_device_rate_limit_is_shared_across_database_sessions():
     from uuid import uuid4
 
-    from app.database import SessionLocal
+    from app.database import SessionLocal, init_database
     from app.api.routes.devices import consume_rate_limit
 
+    # This test uses the application engine directly, outside FastAPI lifespan.
+    init_database()
     key = f"test:{uuid4().hex}"
     first = SessionLocal()
     try:
