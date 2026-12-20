@@ -487,46 +487,127 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   .automation-centre { padding: 11px; }
 }
 
-/* OpenUltron-inspired CHARLIEE HUD workspace */
-:root{--hud-line:rgba(108,201,235,.18);--hud-cyan:#78e6ff}
-.app-shell{background:radial-gradient(ellipse at 72% 12%,rgba(17,82,112,.17),transparent 38%),#050b13}
-.sidebar{width:244px;flex-basis:244px;padding:25px 15px 18px;background:rgba(5,13,22,.96);border-right:1px solid var(--hud-line)}
-.brand{padding:0 10px 32px}
-.nav-item{min-height:45px;margin:3px 0;border:1px solid transparent;border-radius:9px;color:#8ca5b8}
-.nav-item.active{background:linear-gradient(90deg,rgba(40,159,201,.19),rgba(22,70,101,.08));border-color:rgba(105,220,255,.2);color:#e3faff;box-shadow:inset 2px 0 #7be9ff,0 0 22px rgba(38,181,228,.08)}
-.nav-item:hover{color:#e7faff;background:rgba(39,117,150,.13)}
-.topbar{position:sticky;top:0;z-index:18;backdrop-filter:blur(20px);background:rgba(5,11,19,.88)}
-.core-panel{border-color:rgba(110,219,255,.3);box-shadow:0 25px 85px rgba(0,0,0,.42),inset 0 0 90px rgba(53,166,213,.07)}
-.core-scene{filter:drop-shadow(0 0 42px rgba(63,198,242,.24))}
-.chat-panel,.side-card,.system-strip,.automation-centre{border-color:var(--hud-line)}
-/* Functional workspace navigation */
-.app-shell.view-overview .assistant-title,.app-shell.view-overview .assistant-view,.app-shell.view-overview .approvals-view,.app-shell.view-overview .devices-view,.app-shell.view-overview .jobs-view{display:none!important}
-.app-shell.view-assistant .overview-hero,.app-shell.view-assistant .overview-core,.app-shell.view-assistant .telemetry-view,.app-shell.view-assistant .approvals-view,.app-shell.view-assistant .devices-view,.app-shell.view-assistant .jobs-view{display:none!important}
-.app-shell.view-memory .overview-hero,.app-shell.view-memory .overview-core,.app-shell.view-memory .telemetry-view,.app-shell.view-memory .approvals-view,.app-shell.view-memory .devices-view,.app-shell.view-memory .jobs-view{display:none!important}
-.app-shell.view-memory .assistant-view .side-stack{display:none!important}
-.app-shell.view-agents .overview-hero,.app-shell.view-agents .overview-core,.app-shell.view-agents .assistant-title,.app-shell.view-agents .assistant-view,.app-shell.view-agents .approvals-view,.app-shell.view-agents .devices-view,.app-shell.view-agents .jobs-view{display:none!important}
-.app-shell.view-automation .overview-hero,.app-shell.view-automation .overview-core,.app-shell.view-automation .assistant-title,.app-shell.view-automation .assistant-view,.app-shell.view-automation .telemetry-view,.app-shell.view-automation .devices-view,.app-shell.view-automation .jobs-view{display:none!important}
-.app-shell.view-devices .overview-hero,.app-shell.view-devices .overview-core,.app-shell.view-devices .assistant-title,.app-shell.view-devices .assistant-view,.app-shell.view-devices .telemetry-view,.app-shell.view-devices .approvals-view,.app-shell.view-devices .jobs-view{display:none!important}
-.app-shell.view-security .overview-hero,.app-shell.view-security .overview-core,.app-shell.view-security .assistant-title,.app-shell.view-security .assistant-view,.app-shell.view-security .telemetry-view,.app-shell.view-security .approvals-view,.app-shell.view-security .jobs-view{display:none!important}
-.app-shell.view-jobs .overview-hero,.app-shell.view-jobs .overview-core,.app-shell.view-jobs .assistant-title,.app-shell.view-jobs .assistant-view,.app-shell.view-jobs .telemetry-view,.app-shell.view-jobs .approvals-view,.app-shell.view-jobs .devices-view{display:none!important}
-.app-shell.view-settings .overview-hero,.app-shell.view-settings .overview-core,.app-shell.view-settings .assistant-title,.app-shell.view-settings .assistant-view,.app-shell.view-settings .telemetry-view,.app-shell.view-settings .devices-view,.app-shell.view-settings .jobs-view{display:none!important}
-.app-shell.view-settings .approvals-view>*:not(.settings-status){display:none!important}
-.app-shell.view-agents .telemetry-view{display:block!important}
-.app-shell.view-security .devices-view{display:block!important}
-@media(max-width:850px){.sidebar{width:74px;flex-basis:74px;padding:18px 8px 14px}}
-@media(max-width:600px){
- .sidebar{height:66px;padding:5px 7px;border-radius:17px}
- .sidebar nav{justify-content:flex-start;gap:5px}
- .sidebar .nav-item{flex:0 0 44px;width:44px;min-width:44px;height:44px}
- .sidebar .nav-item svg{width:18px;height:18px}
- .content{padding:18px 13px 28px}
- .app-shell.view-overview .assistant-title,.app-shell.view-overview .assistant-view,.app-shell.view-overview .approvals-view,.app-shell.view-overview .devices-view,.app-shell.view-overview .jobs-view{display:none!important}
- .app-shell.view-assistant .overview-hero,.app-shell.view-assistant .overview-core,.app-shell.view-assistant .telemetry-view,.app-shell.view-assistant .approvals-view,.app-shell.view-assistant .devices-view,.app-shell.view-assistant .jobs-view{display:none!important}
- .app-shell.view-memory .overview-hero,.app-shell.view-memory .overview-core,.app-shell.view-memory .telemetry-view,.app-shell.view-memory .approvals-view,.app-shell.view-memory .devices-view,.app-shell.view-memory .jobs-view{display:none!important}
- .app-shell.view-agents .overview-hero,.app-shell.view-agents .overview-core,.app-shell.view-agents .assistant-title,.app-shell.view-agents .assistant-view,.app-shell.view-agents .approvals-view,.app-shell.view-agents .devices-view,.app-shell.view-agents .jobs-view{display:none!important}
- .app-shell.view-automation .overview-hero,.app-shell.view-automation .overview-core,.app-shell.view-automation .assistant-title,.app-shell.view-automation .assistant-view,.app-shell.view-automation .telemetry-view,.app-shell.view-automation .devices-view,.app-shell.view-automation .jobs-view{display:none!important}
- .app-shell.view-devices .overview-hero,.app-shell.view-devices .overview-core,.app-shell.view-devices .assistant-title,.app-shell.view-devices .assistant-view,.app-shell.view-devices .telemetry-view,.app-shell.view-devices .approvals-view,.app-shell.view-devices .jobs-view{display:none!important}
- .app-shell.view-security .overview-hero,.app-shell.view-security .overview-core,.app-shell.view-security .assistant-title,.app-shell.view-security .assistant-view,.app-shell.view-security .telemetry-view,.app-shell.view-security .approvals-view,.app-shell.view-security .jobs-view{display:none!important}
- .app-shell.view-jobs .overview-hero,.app-shell.view-jobs .overview-core,.app-shell.view-jobs .assistant-title,.app-shell.view-jobs .assistant-view,.app-shell.view-jobs .telemetry-view,.app-shell.view-jobs .approvals-view,.app-shell.view-jobs .devices-view{display:none!important}
- .app-shell.view-settings .overview-hero,.app-shell.view-settings .overview-core,.app-shell.view-settings .assistant-title,.app-shell.view-settings .assistant-view,.app-shell.view-settings .telemetry-view,.app-shell.view-settings .devices-view,.app-shell.view-settings .jobs-view{display:none!important}
+
+/* CHARLIEE rich-colour HUD refresh — consolidated workspace rules */
+:root{
+  color-scheme:dark;
+  --hud-bg:#070914;--hud-panel:#101327;--hud-panel2:#151a35;
+  --hud-line:rgba(153,169,255,.22);--hud-text:#edf3ff;--hud-muted:#98a4c3;
+  --hud-cyan:#62e8ff;--hud-blue:#658bff;--hud-violet:#a78bfa;
+  --hud-pink:#f17bd4;--hud-amber:#ffc66d;--hud-green:#5ce6b0;
 }
+html,body,#root{min-height:100%;background:var(--hud-bg)}
+body{background:radial-gradient(ellipse at 76% 8%,rgba(74,86,210,.24),transparent 34%),radial-gradient(ellipse at 12% 78%,rgba(183,58,166,.16),transparent 32%),#070914}
+.app-shell{min-height:100vh;overflow-x:hidden;background:linear-gradient(135deg,rgba(7,9,20,.97),rgba(12,13,31,.94))}
+.app-shell:before{opacity:.19;background-image:linear-gradient(rgba(114,166,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(114,166,255,.12) 1px,transparent 1px);background-size:42px 42px}
+.ambient{opacity:.34;mix-blend-mode:screen;filter:blur(85px)}
+.ambient-one{background:#176dff;width:440px;height:440px;top:-210px;right:7%}
+.ambient-two{background:#bd36a8;width:360px;height:360px;bottom:-190px;left:14%}
+.sidebar{background:linear-gradient(180deg,rgba(13,17,39,.98),rgba(8,10,25,.98));border-right:1px solid rgba(133,147,255,.2);box-shadow:12px 0 50px rgba(0,0,0,.2)}
+.brand-symbol{border-color:#7deaff;background:radial-gradient(circle at 35% 20%,#f3ffff,#55c7ff 30%,#34318c 75%);box-shadow:0 0 32px #55c7ff55}
+.brand strong{color:#f4f3ff;letter-spacing:.2em}
+.nav-item{border-radius:11px;color:#a1a9c7}
+.nav-item svg{color:#8c9be0}
+.nav-item:hover{background:linear-gradient(100deg,rgba(66,135,255,.17),rgba(188,77,208,.1));border-color:rgba(118,179,255,.28);color:#fff}
+.nav-item.active{background:linear-gradient(100deg,rgba(41,181,225,.22),rgba(112,91,235,.2),rgba(218,83,190,.1));border-color:rgba(116,224,255,.38);color:#f4fbff;box-shadow:inset 3px 0 var(--hud-cyan),0 0 25px rgba(83,126,255,.12)}
+.nav-item.active svg{color:var(--hud-cyan);filter:drop-shadow(0 0 7px #62e8ff88)}
+.topbar{position:sticky;top:0;z-index:18;background:rgba(8,10,25,.82);border-bottom:1px solid var(--hud-line);backdrop-filter:blur(22px)}
+.breadcrumb{color:#9aa7cc}.breadcrumb strong{color:#f2f4ff}
+.connection-pill{border-radius:8px}
+.icon-button,.avatar-button,.small-action{background:rgba(21,27,56,.85);border-color:rgba(144,160,255,.24);color:#c1caff}
+.avatar-button{background:radial-gradient(circle at 35% 20%,#f1d8ff,#7c63e8 48%,#253d88);border-color:#b9a4ff;box-shadow:0 0 20px #9272ff44}
+.content{max-width:1580px}
+.eyebrow{color:#8da8ff}
+.welcome-row h1 em{background:linear-gradient(100deg,#72edff,#8c9cff 48%,#f08bdf);background-clip:text;-webkit-background-clip:text;color:transparent}
+.date-chip{background:linear-gradient(120deg,rgba(35,55,108,.6),rgba(88,43,108,.35));border-color:rgba(143,153,255,.3);color:#d1d9ff}
+.core-panel{isolation:isolate;border:1px solid rgba(102,218,255,.4);background:radial-gradient(ellipse at 76% 50%,rgba(46,154,255,.26),transparent 34%),radial-gradient(ellipse at 22% 100%,rgba(192,65,184,.17),transparent 45%),linear-gradient(112deg,#101d3a,#11132c 58%,#211432);box-shadow:0 28px 90px #0008,inset 0 0 90px rgba(88,116,255,.12)}
+.core-panel:after{background:linear-gradient(90deg,transparent 35%,rgba(112,226,255,.12) 72%,rgba(224,115,219,.08))}
+.core-grid{opacity:.3;background-image:linear-gradient(#8bbcff20 1px,transparent 1px),linear-gradient(90deg,#8bbcff20 1px,transparent 1px)}
+.core-kicker{color:#8cecff}.core-copy h2{color:#f4f4ff}.core-copy h2 em{color:#8cecff}
+.core-visual{filter:drop-shadow(0 0 38px rgba(89,165,255,.32))}
+.core-sphere{background:radial-gradient(circle at 32% 24%,#fff 0%,#b9f8ff 9%,#55d5ff 26%,#655bdf 58%,#17163d 82%);box-shadow:0 0 48px #55d5ffbb,0 0 125px #775bff77,inset -18px -20px 34px #071020}
+.core-ring{border-color:#80e9ff9c}.ring-b{border-color:#d18bff88}.ring-c{border-color:#ff8bdc88}
+.core-label{color:#a9e9ff}.core-label b{color:#ffe0fa}
+.chat-panel,.side-card,.system-strip,.automation-centre{border:1px solid var(--hud-line);border-radius:15px;background:linear-gradient(145deg,rgba(19,25,54,.96),rgba(10,13,31,.97));box-shadow:0 18px 52px rgba(0,0,0,.25)}
+.chat-panel{border-top-color:rgba(98,232,255,.48)}
+.side-card:nth-child(1){border-top:2px solid #62e8ff}
+.side-card:nth-child(2){border-top:2px solid #a78bfa}
+.side-card:nth-child(3){border-top:2px solid #f17bd4}
+.side-card:nth-child(4){border-top:2px solid #ffc66d}
+.card-heading{color:#b7c3ff}.card-heading svg{color:var(--hud-cyan)}
+.route-indicator{background:var(--hud-green);box-shadow:0 0 10px var(--hud-green)}
+.metric-row strong{color:#b9a6ff}
+.system-strip{border-top:2px solid #658bff}
+.telemetry-item{background:linear-gradient(145deg,rgba(30,39,82,.65),rgba(15,19,43,.8));border-color:rgba(125,148,255,.22)}
+.telemetry-item:nth-child(1) svg{color:#62e8ff}.telemetry-item:nth-child(2) svg{color:#a78bfa}.telemetry-item:nth-child(3) svg{color:#f17bd4}.telemetry-item:nth-child(4) svg{color:#ffc66d}
+.automation-centre{border-top:2px solid #a78bfa}
+.devices-view{border-top-color:#62e8ff}.jobs-view{border-top-color:#f17bd4}.settings-view{border-top-color:#ffc66d}
+.note-request{background:rgba(7,11,28,.78);border-color:rgba(138,153,255,.25)}
+.note-request input,.note-request textarea,.note-request select,.settings-card select{background:#101631;border-color:rgba(137,157,255,.28);color:#eff3ff;border-radius:9px}
+.note-request input:focus,.note-request textarea:focus,.note-request select:focus{border-color:#62e8ff;box-shadow:0 0 0 3px #62e8ff19}
+.approval-item{background:linear-gradient(110deg,rgba(27,35,72,.76),rgba(14,17,40,.88));border-color:rgba(141,157,255,.22)}
+.approval-actions button{background:linear-gradient(110deg,rgba(39,91,139,.55),rgba(82,52,128,.42));border-color:rgba(114,200,255,.32);color:#e4f6ff}
+.approval-actions button:hover{border-color:#62e8ff;box-shadow:0 0 18px #62e8ff22}
+.plan-button{background:linear-gradient(110deg,#225f87,#5546a0);border-color:#7abaff;color:#fff}
+.send-button{background:linear-gradient(120deg,#78efff,#9a8aff 58%,#e98bd9);border:0;color:#101126}
+.voice-button{background:linear-gradient(120deg,#1c3f67,#49326c);border-color:#7778d6;color:#d9e7ff}
+.chat-message{background:linear-gradient(120deg,rgba(30,66,99,.75),rgba(48,36,86,.6));border-color:rgba(105,201,255,.25)}
+.chat-message.user{background:linear-gradient(120deg,rgba(26,89,111,.8),rgba(80,49,113,.72));border-color:rgba(110,222,255,.36)}
+.footer{border-color:var(--hud-line);color:#7888b2}
+.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.settings-card{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px;border:1px solid rgba(145,158,255,.22);border-radius:12px;background:linear-gradient(125deg,rgba(31,40,83,.72),rgba(13,17,39,.88))}
+.settings-card strong{display:block;color:#f1f2ff;font-size:11px}.settings-card small{display:block;color:#99a7c5;font-size:9px;line-height:1.5;margin-top:5px}
+.settings-card select{padding:8px 12px;max-width:125px}
+.setting-toggle{min-width:54px;padding:8px 11px;border-radius:8px;border:1px solid rgba(150,162,255,.3);background:#1b203f;color:#adb8dc;font:9px 'DM Mono',monospace}
+.setting-toggle.enabled{color:#071521;background:linear-gradient(110deg,#70edff,#a5a0ff);border-color:#a5eaff;box-shadow:0 0 18px #70edff26}
+.settings-status{padding:12px;border:1px solid rgba(255,198,109,.2);border-radius:9px;background:rgba(255,198,109,.06);color:#e8cb94}
+.text-button,.card-link{color:#9ddfff}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #62e8ff;outline-offset:3px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.side-card,.telemetry-item,.approval-item,.settings-card{transition:transform .2s,border-color .2s,box-shadow .2s}
+.side-card:hover,.telemetry-item:hover,.settings-card:hover{transform:translateY(-2px);border-color:rgba(98,232,255,.42);box-shadow:0 16px 38px rgba(0,0,0,.28),0 0 22px #6d72ff13}
+.footer{font-family:'DM Mono',monospace}
+@media(max-width:1120px){.sidebar{width:210px;flex-basis:210px}.assistant-layout{grid-template-columns:minmax(0,1fr) 245px}}
+@media(max-width:850px){.sidebar{width:68px;flex-basis:68px;padding:18px 8px 14px}.brand{justify-content:center;padding:0 0 28px}.brand>div:last-child,.sidebar-label,.nav-item span,.sidebar-device>div:not(.device-icon),.sidebar-foot{display:none}.nav-item{justify-content:center;padding:11px 0}.nav-dot{display:none}.assistant-layout{grid-template-columns:1fr}.side-stack{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){
+  .app-shell{display:block;min-height:100dvh;padding-bottom:calc(82px + env(safe-area-inset-bottom));overflow:visible}
+  .sidebar{position:fixed;z-index:40;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));top:auto;width:auto;height:62px;min-height:0;padding:5px 7px;border:1px solid rgba(132,166,255,.3);border-radius:17px;background:rgba(10,13,32,.96);box-shadow:0 12px 45px #0009;backdrop-filter:blur(22px)}
+  .brand,.sidebar-label,.sidebar-spacer,.sidebar-device,.sidebar-foot{display:none}
+  .sidebar nav{height:100%;display:flex;align-items:center;justify-content:flex-start;gap:5px;overflow-x:auto;scrollbar-width:none}
+  .sidebar nav::-webkit-scrollbar{display:none}
+  .sidebar .nav-item{flex:0 0 43px;width:43px;min-width:43px;height:44px;min-height:44px;padding:0;justify-content:center}
+  .sidebar .nav-item span{display:none}
+  .topbar{height:58px;padding:0 12px}
+  .content{padding:19px 12px 26px}
+  .welcome-row{align-items:flex-start;gap:8px}
+  .welcome-row h1{font-size:31px}
+  .core-panel{height:245px;min-height:245px}
+  .core-copy{max-width:75%;padding-left:17px}
+  .core-copy h2{font-size:35px}
+  .core-visual{width:66%;right:-10%;opacity:.75}
+  .assistant-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+  .side-stack{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .settings-grid{grid-template-columns:1fr}
+  .settings-card{padding:13px}
+  .telemetry-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .automation-centre{padding:13px}
+  .approval-item{align-items:flex-start;flex-direction:column}
+  .approval-actions{justify-content:flex-start}
+  .note-request form{grid-template-columns:1fr}
+  .footer{flex-direction:column;font-size:7px}
+}
+@media(max-width:380px){.content{padding-left:10px;padding-right:10px}.welcome-row h1{font-size:28px}.core-panel{height:220px;min-height:220px}.core-copy h2{font-size:31px}.side-stack{grid-template-columns:1fr}.sidebar .nav-item{flex-basis:39px;width:39px;min-width:39px}}
+/* Each navigation destination now has an explicit, deterministic panel map. */
+.app-shell.view-overview .assistant-title,.app-shell.view-overview .assistant-view,.app-shell.view-overview .approvals-view,.app-shell.view-overview .devices-view,.app-shell.view-overview .jobs-view,.app-shell.view-overview .settings-view{display:none!important}
+.app-shell.view-assistant .overview-hero,.app-shell.view-assistant .overview-core,.app-shell.view-assistant .telemetry-view,.app-shell.view-assistant .approvals-view,.app-shell.view-assistant .devices-view,.app-shell.view-assistant .jobs-view,.app-shell.view-assistant .settings-view{display:none!important}
+.app-shell.view-memory .overview-hero,.app-shell.view-memory .overview-core,.app-shell.view-memory .assistant-title,.app-shell.view-memory .telemetry-view,.app-shell.view-memory .approvals-view,.app-shell.view-memory .devices-view,.app-shell.view-memory .jobs-view,.app-shell.view-memory .settings-view{display:none!important}
+.app-shell.view-memory .assistant-view .side-stack{display:none!important}
+.app-shell.view-agents .overview-hero,.app-shell.view-agents .overview-core,.app-shell.view-agents .assistant-title,.app-shell.view-agents .assistant-view,.app-shell.view-agents .approvals-view,.app-shell.view-agents .devices-view,.app-shell.view-agents .jobs-view,.app-shell.view-agents .settings-view{display:none!important}
+.app-shell.view-agents .telemetry-view{display:block!important}
+.app-shell.view-automation .overview-hero,.app-shell.view-automation .overview-core,.app-shell.view-automation .assistant-title,.app-shell.view-automation .assistant-view,.app-shell.view-automation .telemetry-view,.app-shell.view-automation .devices-view,.app-shell.view-automation .jobs-view,.app-shell.view-automation .settings-view{display:none!important}
+.app-shell.view-devices .overview-hero,.app-shell.view-devices .overview-core,.app-shell.view-devices .assistant-title,.app-shell.view-devices .assistant-view,.app-shell.view-devices .telemetry-view,.app-shell.view-devices .approvals-view,.app-shell.view-devices .jobs-view,.app-shell.view-devices .settings-view{display:none!important}
+.app-shell.view-security .overview-hero,.app-shell.view-security .overview-core,.app-shell.view-security .assistant-title,.app-shell.view-security .assistant-view,.app-shell.view-security .approvals-view,.app-shell.view-security .jobs-view,.app-shell.view-security .settings-view{display:none!important}
+.app-shell.view-security .devices-view,.app-shell.view-security .telemetry-view{display:block!important}
+.app-shell.view-jobs .overview-hero,.app-shell.view-jobs .overview-core,.app-shell.view-jobs .assistant-title,.app-shell.view-jobs .assistant-view,.app-shell.view-jobs .telemetry-view,.app-shell.view-jobs .approvals-view,.app-shell.view-jobs .devices-view,.app-shell.view-jobs .settings-view{display:none!important}
+.app-shell.view-settings .overview-hero,.app-shell.view-settings .overview-core,.app-shell.view-settings .assistant-title,.app-shell.view-settings .assistant-view,.app-shell.view-settings .telemetry-view,.app-shell.view-settings .approvals-view,.app-shell.view-settings .devices-view,.app-shell.view-settings .jobs-view{display:none!important}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}}
