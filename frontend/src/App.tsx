@@ -12,6 +12,7 @@ type SavedConversation = { id: number; title: string };
 type Approval = { id: number; tool_name: string; arguments: { title?: string; body?: string }; status: string; risk: string; result?: { note_id?: number } | null };
 type Job = { id: number; company: string; title: string; location: string; work_mode: string; stipend_min: number | null; stipend_max: number | null; stipend_currency: string; source_url: string; verification_status: string; application_status: string };
 type Preferences = { theme: string; voice_enabled: boolean; sound_enabled: boolean; wallpaper_enabled: boolean; widgets: string[] };
+type PairedDevice = { id: number; name: string; platform: string; device_type: string; capabilities: string[]; status: string; last_seen_at: string | null; created_at: string; revoked_at: string | null };
 type StatusData = {
   version?: string;
   ai_providers?: { local_configured?: boolean; cloud_configured?: boolean; cloud_model?: string | null };
@@ -59,6 +60,14 @@ export default function App() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [jobForm, setJobForm] = useState({ company: "", title: "", location: "Pune", work_mode: "onsite", stipend_min: "", source_url: "" });
   const [jobsBusy, setJobsBusy] = useState(false);
+  const [devices, setDevices] = useState<PairedDevice[]>([]);
+  const [deviceName, setDeviceName] = useState("");
+  const [devicePlatform, setDevicePlatform] = useState("android");
+  const [deviceType, setDeviceType] = useState("phone");
+  const [enrollmentCode, setEnrollmentCode] = useState("");
+  const [issuedEnrollmentCode, setIssuedEnrollmentCode] = useState("");
+  const [issuedDeviceToken, setIssuedDeviceToken] = useState("");
+  const [devicesBusy, setDevicesBusy] = useState(false);
   const [noteTitle, setNoteTitle] = useState("");
   const [noteBody, setNoteBody] = useState("");
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
@@ -169,6 +178,71 @@ export default function App() {
     } catch (err) { setError(err instanceof Error ? err.message : "Could not update job."); }
   }
 
+  async function loadDevices() {
+    if (!authenticated) return;
+    try {
+      const response = await apiFetch("/api/v1/devices", { headers: authHeaders() });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Could not load paired devices.");
+      setDevices(data);
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not load paired devices."); }
+  }
+
+  async function issueEnrollmentCode() {
+    if (!authenticated || devicesBusy) return;
+    setDevicesBusy(true); setError(""); setIssuedEnrollmentCode(""); setIssuedDeviceToken("");
+    try {
+      const response = await apiFetch("/api/v1/devices/enrollment-codes", { method: "POST", headers: authHeaders() });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Could not issue an enrollment code.");
+      setIssuedEnrollmentCode(data.enrollment_code);
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not issue enrollment code."); }
+    finally { setDevicesBusy(false); }
+  }
+
+  async function pairDevice(event: FormEvent) {
+    event.preventDefault();
+    if (devicesBusy || !deviceName.trim() || !enrollmentCode.trim()) return;
+    setDevicesBusy(true); setError(""); setIssuedDeviceToken("");
+    try {
+      const response = await apiFetch("/api/v1/devices/pair", {
+        method: "POST", headers: authHeaders(),
+        body: JSON.stringify({ name: deviceName.trim(), platform: devicePlatform, device_type: deviceType, enrollment_code: enrollmentCode.trim(), capabilities: ["status"] }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Device pairing failed.");
+      setIssuedDeviceToken(data.device_token);
+      setEnrollmentCode(""); setDeviceName("");
+      await loadDevices();
+    } catch (err) { setError(err instanceof Error ? err.message : "Device pairing failed."); }
+    finally { setDevicesBusy(false); }
+  }
+
+  async function rotateDeviceToken(id: number) {
+    if (!authenticated || devicesBusy) return;
+    setDevicesBusy(true); setError(""); setIssuedDeviceToken("");
+    try {
+      const response = await apiFetch(`/api/v1/devices/${id}/rotate-token`, { method: "POST", headers: authHeaders() });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Token rotation failed.");
+      setIssuedDeviceToken(data.device_token);
+      await loadDevices();
+    } catch (err) { setError(err instanceof Error ? err.message : "Token rotation failed."); }
+    finally { setDevicesBusy(false); }
+  }
+
+  async function revokeDevice(id: number) {
+    if (!authenticated || devicesBusy || !window.confirm("Revoke this device? Its current token will stop working immediately.")) return;
+    setDevicesBusy(true); setError("");
+    try {
+      const response = await apiFetch(`/api/v1/devices/${id}`, { method: "DELETE", headers: authHeaders() });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Device revocation failed.");
+      await loadDevices();
+    } catch (err) { setError(err instanceof Error ? err.message : "Device revocation failed."); }
+    finally { setDevicesBusy(false); }
+  }
+
   async function loadPreferences() {
     if (!authenticated) return;
     try {
@@ -231,7 +305,7 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (authenticated) { void loadPreferences(); void loadApprovals(); void loadJobs(); }
+    if (authenticated) { void loadPreferences(); void loadApprovals(); void loadJobs(); void loadDevices(); }
   }, [authenticated]);
 
   async function loadHistory() {
@@ -336,7 +410,7 @@ export default function App() {
         <div className="brand"><div className="brand-symbol"><span>C</span><i /></div><div><strong>CHARLIEE</strong><small>PERSONAL AI SYSTEM</small></div></div>
         <div className="sidebar-label">WORKSPACE</div>
         <nav>{navItems.map(({ label, icon: Icon }) => (
-          <button key={label} className={activeNav === label ? "nav-item active" : "nav-item"} onClick={() => { setActiveNav(label); if (label === "Memory") void loadHistory(); }}>
+          <button key={label} className={activeNav === label ? "nav-item active" : "nav-item"} onClick={() => { setActiveNav(label); if (label === "Memory") void loadHistory(); if (label === "Devices") void loadDevices(); }}>
             <Icon size={17} /><span>{label}</span>{label === "Assistant" && <i className="nav-dot" />}
           </button>
         ))}</nav>
@@ -424,6 +498,29 @@ export default function App() {
             <div className="settings-status"><LockKeyhole size={13} /> {preferencesLoaded ? "Preferences are saved to the backend." : "Connect to load and save preferences."}</div>
           </section>
 
+
+          <section className="automation-centre">
+            <div className="strip-heading"><div><span className="eyebrow">DEVICE TRUST</span><h2>Paired devices</h2></div><button className="text-button" onClick={() => void loadDevices()}><History size={13} /> Refresh devices</button></div>
+            <p className="automation-note">Pairing currently grants heartbeat/status registration only. It does not enable microphone, screen capture, browser access or remote desktop control.</p>
+            <div className="note-request">
+              <button className="plan-button" onClick={() => void issueEnrollmentCode()} disabled={!authenticated || devicesBusy}>{devicesBusy ? "Working..." : "Generate 10-minute pairing code"}</button>
+              {issuedEnrollmentCode && <div className="device-secret"><strong>One-time enrollment code</strong><code>{issuedEnrollmentCode}</code><button type="button" onClick={() => void navigator.clipboard?.writeText(issuedEnrollmentCode)}>Copy code</button><small>Share only with the device being paired. It expires in 10 minutes and can be used once.</small></div>}
+              <form onSubmit={pairDevice}>
+                <input required value={deviceName} onChange={(e) => setDeviceName(e.target.value)} placeholder="Device name (e.g. Madhur Android)" maxLength={80} />
+                <select value={devicePlatform} onChange={(e) => setDevicePlatform(e.target.value)}><option value="android">Android</option><option value="ios">iOS</option><option value="windows">Windows</option><option value="macos">macOS</option><option value="linux">Linux</option></select>
+                <select value={deviceType} onChange={(e) => setDeviceType(e.target.value)}><option value="phone">Phone</option><option value="tablet">Tablet</option><option value="pc">PC</option></select>
+                <input required value={enrollmentCode} onChange={(e) => setEnrollmentCode(e.target.value)} placeholder="Paste one-time enrollment code" maxLength={100} />
+                <button className="plan-button" type="submit" disabled={!authenticated || devicesBusy || !deviceName.trim() || !enrollmentCode.trim()}>Pair device</button>
+              </form>
+              {issuedDeviceToken && <div className="device-secret"><strong>Device token — shown once</strong><code>{issuedDeviceToken}</code><button type="button" onClick={() => void navigator.clipboard?.writeText(issuedDeviceToken)}>Copy token</button><small>Store in the device's protected credential store. Rotating the token invalidates the previous one.</small></div>}
+            </div>
+            <div className="approval-list">
+              {devices.length === 0 ? <div className="approval-empty">No paired devices found.</div> : devices.map((device) => <article className="approval-item" key={device.id}>
+                <div><strong>{device.name}</strong><p>{device.platform.toUpperCase()} · {device.device_type.toUpperCase()} · {device.capabilities.join(", ") || "No capabilities"}</p><small>DEVICE #{device.id} · {device.status.toUpperCase()} · {device.last_seen_at ? "LAST SEEN " + new Date(device.last_seen_at).toLocaleString() : "NEVER SEEN"}</small></div>
+                <div className="approval-actions"><button disabled={devicesBusy} onClick={() => void rotateDeviceToken(device.id)}>Rotate token</button><button disabled={devicesBusy} onClick={() => void revokeDevice(device.id)}>Revoke</button></div>
+              </article>)}
+            </div>
+          </section>
 
           <section className="automation-centre">
             <div className="strip-heading"><div><span className="eyebrow">CAREER WORKSPACE</span><h2>Job operations</h2></div><button className="text-button" onClick={() => void loadJobs()}><History size={13} /> Refresh jobs</button></div>
