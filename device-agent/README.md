@@ -43,7 +43,7 @@ Do not commit the token, put it in source control, or paste it into logs. Store 
 
 - The API must be deployed with the pairing and heartbeat routes before this agent can connect.
 - This agent has no auto-start service, update mechanism, local IPC, command channel, or remote-control implementation.
-- The token is a bearer credential. Anyone who obtains it can send heartbeats until the device is revoked.
+- Heartbeats use the token as a credential and include an HMAC-SHA256 signature, timestamp and unique nonce. The server rejects requests outside a 60-second clock-skew window and rejects reused nonces. Anyone who obtains the token can still create fresh signed heartbeats until the device is revoked; token expiry and a stronger device-key lifecycle remain future work.
 - The API currently applies persistent fixed-window limits: 5 enrollment-code issues per hour for the owner and 60 pairing attempts per minute globally.
-- Device tokens do not expire automatically. Rotate or revoke them through the owner API if exposure is suspected.
+- Device tokens do not expire automatically. Rotate or revoke them through the owner API if exposure is suspected. Heartbeat replay protection does not prevent a stolen token from being used to create fresh valid requests.
 - Managed database migrations, audit events, and tested backup/recovery procedures remain necessary before treating pairing as production-ready.
