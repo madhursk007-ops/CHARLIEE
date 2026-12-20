@@ -1,10 +1,13 @@
 import secrets
-from datetime import datetime, timedelta, timezone\nimport time
+from datetime import datetime, timedelta, timezone
+import time
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, desc, select, update\nfrom sqlalchemy.dialects.postgresql import insert as pg_insert\nfrom sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy import delete, desc, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -50,6 +53,8 @@ def issue_device_token(item: PairedDevice, db: Session) -> dict[str, Any]:
 @router.post("/enrollment-codes")
 def create_enrollment_code(db: Session = Depends(get_db)) -> dict[str, Any]:
     # The normal owner access token is enforced by AccessTokenMiddleware.
+    if not consume_rate_limit(db, "enrollment-issue:owner", 5, 3600):
+        raise HTTPException(status_code=429, detail="Enrollment-code limit reached. Try again later.", headers={"Retry-After": "3600"})
     raw_code = secrets.token_urlsafe(32)
     now = datetime.now(timezone.utc)
     enrollment = DeviceEnrollmentCode(
@@ -68,7 +73,9 @@ def create_enrollment_code(db: Session = Depends(get_db)) -> dict[str, Any]:
 
 @router.post("/pair", status_code=201)
 def pair_device(request: PairRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
-    if not consume_rate_limit(db, "device-pair:global", 60, 60):\n        raise HTTPException(status_code=429, detail="Pairing rate limit reached. Try again later.", headers={"Retry-After": "60"})\n    unknown = set(request.capabilities) - ALLOWED_CAPABILITIES
+    if not consume_rate_limit(db, "device-pair:global", 60, 60):
+        raise HTTPException(status_code=429, detail="Pairing rate limit reached. Try again later.", headers={"Retry-After": "60"})
+    unknown = set(request.capabilities) - ALLOWED_CAPABILITIES
     if unknown:
         raise HTTPException(status_code=422, detail=f"Unsupported capabilities: {', '.join(sorted(unknown))}")
 
