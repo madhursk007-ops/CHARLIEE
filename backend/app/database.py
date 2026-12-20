@@ -32,6 +32,7 @@ def init_database() -> None:
     from app.memory.models import Conversation, Message  # noqa: F401
     from app.automation.models import ApprovalRequest, ExecutionAudit, Note, UserPreference  # noqa: F401
     from app.jobs.models import JobOpportunity  # noqa: F401
+    from app.devices.models import PairedDevice  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
 
