@@ -1,4 +1,6 @@
-import hashlib\nimport hmac\nimport time\n\nfrom fastapi.testclient import TestClient
+import hashlib
+import hmac
+import time\n\nfrom fastapi.testclient import TestClient
 
 from app.main import app
 
@@ -13,7 +15,7 @@ def owner_headers() -> dict[str, str]:
 
 def signed_device_headers(token: str, device_id: int, status: str = "online", timestamp: int | None = None, nonce: str = "nonce-for-test-0001") -> dict[str, str]:
     timestamp = int(time.time()) if timestamp is None else timestamp
-    message = f"{timestamp}\\n{nonce}\\n{device_id}\\n{status}".encode("utf-8")
+    message = f"{timestamp}\n{nonce}\n{device_id}\n{status}".encode("utf-8")
     key = hashlib.sha256(token.encode("utf-8")).digest()
     signature = hmac.new(key, message, hashlib.sha256).hexdigest()
     return {
