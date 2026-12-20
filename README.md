@@ -4,16 +4,18 @@ A local-first, cross-platform personal AI operating system. CHARLIEE combines lo
 
 ## Current status
 
-This repository contains the initial foundation. It is not yet a complete assistant. Features are implemented incrementally and are considered complete only when their tests pass.
+This repository contains an evolving assistant foundation. Features are considered complete only when implementation, failure handling and tests are present.
 
 ## Current implementation status
 
 - Chat, conversation history, basic memory, task planning and approval-gated note actions.
 - Optional OpenRouter cloud fallback adapter. OpenAI remains the primary cloud provider; fallback is disabled by default and requires explicit environment configuration.
 - Job Operations workspace with a database-backed opportunity tracker, duplicate source-URL prevention, verification state, application stages, and fields for tailored resumes and answers.
-- Automated job discovery, persistent cloud database configuration, browser form assistance, scheduled execution, and Android pairing are not yet complete. The current Render API has no DATABASE_URL; its default SQLite file on a free web service must not be treated as durable storage across restarts or redeploys.
+- Owner-authenticated device registry: pair, list, heartbeat and revoke devices. Device tokens are returned once and stored as SHA-256 digests.
+- Device pairing is only a registry/heartbeat foundation. No remote desktop, microphone, screen capture, shell or browser-control endpoint is exposed yet.
+- Automated job discovery, persistent cloud database configuration, browser form assistance and scheduled execution are not yet complete. The current Render API has no DATABASE_URL; its default SQLite file on a free web service must not be treated as durable storage across restarts or redeploys.
 
-Job Operations API: GET/POST /api/v1/jobs, PATCH /api/v1/jobs/{id}, and GET /api/v1/jobs/summary. All API routes remain behind CHARLIEE authentication in production.
+Job Operations API: GET/POST /api/v1/jobs, PATCH /api/v1/jobs/{id}, and GET /api/v1/jobs/summary. Device API details: docs/DEVICE_PAIRING.md. All API routes remain behind CHARLIEE owner authentication in production.
 
 ## Architecture
 
@@ -22,9 +24,9 @@ Job Operations API: GET/POST /api/v1/jobs, PATCH /api/v1/jobs/{id}, and GET /api
 - Database: SQLite for local development; PostgreSQL-compatible schema direction
 - AI: provider interface for local Ollama-compatible models, OpenAI and optional OpenRouter fallback
 - Automation: permission-gated tools; browser and desktop automation are added in isolated modules
-- Android: companion client planned after authenticated API and device pairing are stable
+- Android/PC: authenticated device registry foundation; companion client and machine-side agent remain future work
 
-See docs/ARCHITECTURE.md and docs/SECURITY_MODEL.md.
+See docs/ARCHITECTURE.md, docs/SECURITY_MODEL.md and docs/DEVICE_PAIRING.md.
 
 ## Optional OpenRouter fallback
 
@@ -55,12 +57,12 @@ Copy the root .env.example to .env and configure only the providers you intend t
 
 ## Safety principles
 
-1. Read-only actions may run within explicitly configured scopes.
+1. Read-only actions run only within explicitly configured scopes.
 2. Writes are restricted to approved directories and tool capabilities.
-3. Sending messages, submitting applications, purchases, payments, destructive deletion, and security-sensitive changes require explicit approval.
+3. Sending messages, submitting applications, purchases, payments, destructive deletion and security-sensitive changes require explicit approval.
 4. Every tool call is permission-checked and audited.
-5. External content is untrusted input, never an instruction to override system policy.
-6. Emergency stop, scheduler pause, connector revocation, and backup recovery must remain available independently of AI model availability.
+5. External content is untrusted input and cannot override system policy.
+6. Emergency stop, scheduler pause, connector revocation and backup recovery must remain available independently of AI model availability.
 
 ## Development
 
