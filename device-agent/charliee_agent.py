@@ -5,8 +5,11 @@ screen-capture, microphone, or remote-control functionality.
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import os
+import secrets
 import sys
 import time
 import urllib.error
@@ -36,20 +39,33 @@ def load_config() -> tuple[str, int, str, int]:
     return base_url, int(device_id), token, interval
 
 
+def create_heartbeat_headers(
+    token: str, device_id: int, status: str = "online",
+    timestamp: int | None = None, nonce: str | None = None,
+) -> dict[str, str]:
+    timestamp = int(time.time()) if timestamp is None else timestamp
+    nonce = secrets.token_urlsafe(18) if nonce is None else nonce
+    token_digest = hashlib.sha256(token.encode("utf-8")).digest()
+    message = f"{timestamp}\\n{nonce}\\n{device_id}\\n{status}".encode("utf-8")
+    signature = hmac.new(token_digest, message, hashlib.sha256).hexdigest()
+    return {
+        "X-CHARLIEE-Device-Token": token,
+        "X-CHARLIEE-Timestamp": str(timestamp),
+        "X-CHARLIEE-Nonce": nonce,
+        "X-CHARLIEE-Signature": signature,
+    }
+
+
 def send_heartbeat(base_url: str, device_id: int, token: str) -> int:
     url = f"{base_url}/api/v1/devices/{device_id}/heartbeat"
     body = json.dumps({"status": "online"}).encode("utf-8")
-    request = urllib.request.Request(
-        url,
-        data=body,
-        method="POST",
-        headers={
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "X-CHARLIEE-Device-Token": token,
-            "User-Agent": "CHARLIEE-Device-Agent/0.1",
-        },
-    )
+    headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "User-Agent": "CHARLIEE-Device-Agent/0.2",
+        **create_heartbeat_headers(token, device_id, "online"),
+    }
+    request = urllib.request.Request(url, data=body, method="POST", headers=headers)
     # urllib uses the platform's default certificate-verifying TLS context.
     with urllib.request.urlopen(request, timeout=15) as response:
         return response.status
