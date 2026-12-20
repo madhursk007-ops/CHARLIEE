@@ -1,14 +1,14 @@
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import desc, select
+from sqlalchemy import desc, select, update
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.devices.models import PairedDevice, hash_device_token
+from app.devices.models import DeviceEnrollmentCode, PairedDevice, hash_device_token
 
 router = APIRouter(prefix="/api/v1/devices", tags=["devices"])
 OWNER_ID = "owner"
@@ -19,6 +19,7 @@ class PairRequest(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     platform: str = Field(pattern="^(windows|macos|linux|android|ios)$")
     device_type: str = Field(pattern="^(pc|phone|tablet)$")
+    enrollment_code: str = Field(min_length=20, max_length=100)
     capabilities: list[str] = Field(default_factory=list, max_length=6)
 
 
@@ -46,11 +47,47 @@ def issue_device_token(item: PairedDevice, db: Session) -> dict[str, Any]:
     }
 
 
+@router.post("/enrollment-codes")
+def create_enrollment_code(db: Session = Depends(get_db)) -> dict[str, Any]:
+    # The normal owner access token is enforced by AccessTokenMiddleware.
+    raw_code = secrets.token_urlsafe(32)
+    now = datetime.now(timezone.utc)
+    enrollment = DeviceEnrollmentCode(
+        owner_id=OWNER_ID,
+        code_hash=hash_device_token(raw_code),
+        expires_at=now + timedelta(minutes=10),
+    )
+    db.add(enrollment)
+    db.commit()
+    return {
+        "enrollment_code": raw_code,
+        "expires_at": enrollment.expires_at,
+        "warning": "This code works once for 10 minutes. Share it only with the device being paired.",
+    }
+
+
 @router.post("/pair", status_code=201)
 def pair_device(request: PairRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
     unknown = set(request.capabilities) - ALLOWED_CAPABILITIES
     if unknown:
         raise HTTPException(status_code=422, detail=f"Unsupported capabilities: {', '.join(sorted(unknown))}")
+
+    now = datetime.now(timezone.utc)
+    # Atomic conditional update ensures only one concurrent request can consume a code.
+    consumed = db.execute(
+        update(DeviceEnrollmentCode)
+        .where(
+            DeviceEnrollmentCode.owner_id == OWNER_ID,
+            DeviceEnrollmentCode.code_hash == hash_device_token(request.enrollment_code),
+            DeviceEnrollmentCode.consumed_at.is_(None),
+            DeviceEnrollmentCode.expires_at > now,
+        )
+        .values(consumed_at=now)
+    )
+    if consumed.rowcount != 1:
+        db.rollback()
+        raise HTTPException(status_code=401, detail="Invalid, expired or already-used enrollment code.")
+
     token = secrets.token_urlsafe(32)
     item = PairedDevice(
         owner_id=OWNER_ID, name=request.name.strip(), platform=request.platform,
