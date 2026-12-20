@@ -1,35 +1,41 @@
 # Device Pairing Protocol
 
-CHARLIEE supports owner-authenticated device registration, token rotation and a minimal device heartbeat. This is a registry foundation, not remote desktop control.
+CHARLIEE supports owner-authorized, single-use device enrollment, token rotation and a minimal device heartbeat. This is a registry foundation, not remote desktop control.
 
 ## Owner API
 
-All routes below are protected by the normal CHARLIEE owner access token.
+These endpoints require the normal CHARLIEE owner access token:
 
-- POST /api/v1/devices/pair — register a device with a name, platform, type and a subset of allowlisted capabilities.
+- POST /api/v1/devices/enrollment-codes — issue a one-time enrollment code valid for 10 minutes.
 - GET /api/v1/devices — list non-revoked paired devices.
 - POST /api/v1/devices/{device_id}/rotate-token — replace an active device token. The previous token becomes invalid as soon as the replacement is committed.
 - DELETE /api/v1/devices/{device_id} — revoke a device immediately.
 
-Pairing and token rotation return a random high-entropy device token once. The server stores only its SHA-256 digest; it cannot display the token again. Store it in the device's OS credential store. Never place it in URLs, logs, source code or analytics. If rotation is requested, update the device's stored token immediately; the old token stops working at once.
+The enrollment code is high entropy, returned once and stored only as a SHA-256 digest. Share it only with the device being enrolled. The code is consumed atomically during pairing; a second or concurrent redemption must fail. Pairing itself does not require the owner's broad access token.
+
+## Pairing and device credentials
+
+POST /api/v1/devices/pair accepts the enrollment code, device name, platform, type and allowlisted capability labels. A successful pairing returns a random high-entropy device token once. The server stores only its SHA-256 digest. Store the token in the device's OS credential store. Never place it in URLs, logs, source code or analytics.
+
+Token rotation returns a replacement once and immediately invalidates the previous token. Revoked devices cannot rotate or heartbeat.
 
 ## Device heartbeat
 
-POST /api/v1/devices/{device_id}/heartbeat requires the device token in X-CHARLIEE-Device-Token. Revoked devices and superseded tokens are rejected. The heartbeat currently accepts online or idle status only.
+POST /api/v1/devices/{device_id}/heartbeat requires the device token in X-CHARLIEE-Device-Token. The heartbeat currently accepts online or idle status only.
 
 ## Capability policy
 
-The API recognizes these capability labels for future staged implementation: status, notifications, microphone, screen_read, browser_read and desktop_control. Registration does not grant executable access. No shell, arbitrary filesystem, browser action or remote-control endpoint is exposed by this change.
+The API recognizes these capability labels for future staged implementation: status, notifications, microphone, screen_read, browser_read and desktop_control. Registration does not grant executable access. No shell, arbitrary filesystem, browser action or remote-control endpoint is exposed.
 
 ## Remaining security work
 
 Before implementing any sensitive capability, add:
+- Persistent rate limits for enrollment-code issuance and pairing attempts.
+- Short-lived, replay-resistant device request authentication.
 - Per-device capability grants and revocation checks at every execution boundary.
-- Short-lived, replay-resistant request authentication.
-- Rate limits and device enrollment expiry.
 - Signed command envelopes, timestamps and nonces.
 - Strict action schemas, approval checks and audit events.
 - Secure transport (HTTPS/WSS) and secret storage on the device.
 - User-visible emergency disconnect and per-device activity history.
 
-A paired device must not be considered trusted merely because it has a valid token; tokens can be stolen. Rotation is immediate invalidation, not an expiry mechanism.
+A paired device must not be considered trusted merely because it has a valid token; tokens can be stolen. Enrollment codes expire after 10 minutes but are not a substitute for rate limiting. The application remains single-owner; multi-user isolation is not implemented.
