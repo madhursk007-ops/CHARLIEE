@@ -23,6 +23,19 @@
 10. **Scheduler:** persistent scheduled jobs with pause and cancellation controls.
 11. **Android Gateway:** authenticated device pairing, remote commands and notifications.
 
+## OpenUltron-inspired integration boundary
+
+CHARLIEE adopts compatible architectural ideas rather than embedding or forking the OpenUltron runtime. The current CHARLIEE service is hosted on Render; OpenUltron's local desktop control, wake-word pipeline, screen reader and Ollama process require a trusted machine-side host and cannot safely run inside the public web service.
+
+The first integration slice adds an OpenAI-compatible OpenRouter adapter as an optional cloud fallback:
+- OpenAI remains the primary cloud provider.
+- OpenRouter is used only when CLOUD_FALLBACK_ENABLED=true and both OPENROUTER_API_KEY and OPENROUTER_MODEL are configured.
+- Fallback replies identify openrouter as their provider.
+- Fallback is disabled by default; it may incur provider charges depending on the selected model.
+- The local Ollama provider remains a separate explicit choice. A localhost Ollama URL on Render points to the Render container, not the user's Android phone or PC.
+
+Future machine-side features should use a separately authenticated, outbound-connected device agent with narrow capabilities. Do not expose a raw shell, arbitrary browser control or unrestricted filesystem access through the public API.
+
 ## Initial implementation sequence
 
 1. API foundation and health/status endpoints.
