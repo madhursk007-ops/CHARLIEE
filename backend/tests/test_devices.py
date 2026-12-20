@@ -20,7 +20,7 @@ def test_pairing_rejects_unknown_capability():
     assert response.status_code == 422
 
 
-def test_pair_heartbeat_and_revoke():
+def test_pair_heartbeat_rotate_and_revoke():
     headers = owner_headers()
     paired = client.post(
         "/api/v1/devices/pair",
@@ -29,13 +29,12 @@ def test_pair_heartbeat_and_revoke():
     )
     assert paired.status_code == 201
     payload = paired.json()
-    token = payload["device_token"]
+    old_token = payload["device_token"]
     device_id = payload["device"]["id"]
-    assert token
+    assert old_token
     assert "token_hash" not in payload["device"]
 
-    # Heartbeats authenticate with the scoped device token, not the owner's token.
-    device_headers = {"X-CHARLIEE-Device-Token": token}
+    device_headers = {"X-CHARLIEE-Device-Token": old_token}
     heartbeat = client.post(
         f"/api/v1/devices/{device_id}/heartbeat",
         json={"status": "online"},
@@ -50,12 +49,35 @@ def test_pair_heartbeat_and_revoke():
     )
     assert bad_heartbeat.status_code == 401
 
+    rotated = client.post(f"/api/v1/devices/{device_id}/rotate-token", headers=headers)
+    assert rotated.status_code == 200
+    new_token = rotated.json()["device_token"]
+    assert new_token and new_token != old_token
+    assert "token_hash" not in rotated.json()["device"]
+
+    old_token_after_rotation = client.post(
+        f"/api/v1/devices/{device_id}/heartbeat",
+        json={"status": "online"},
+        headers=device_headers,
+    )
+    assert old_token_after_rotation.status_code == 401
+
+    new_token_heartbeat = client.post(
+        f"/api/v1/devices/{device_id}/heartbeat",
+        json={"status": "online"},
+        headers={"X-CHARLIEE-Device-Token": new_token},
+    )
+    assert new_token_heartbeat.status_code == 200
+
     revoked = client.delete(f"/api/v1/devices/{device_id}", headers=headers)
     assert revoked.status_code == 200
 
     after_revoke = client.post(
         f"/api/v1/devices/{device_id}/heartbeat",
         json={"status": "online"},
-        headers=device_headers,
+        headers={"X-CHARLIEE-Device-Token": new_token},
     )
     assert after_revoke.status_code == 401
+
+    rotate_revoked = client.post(f"/api/v1/devices/{device_id}/rotate-token", headers=headers)
+    assert rotate_revoked.status_code == 404
